@@ -56,7 +56,14 @@ export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveShee
   const save = () => {
     if (!preview) return;
     onClose();
-    router.push({ pathname: '/reading', params: { kind: preview.kind, url: preview.url } });
+    const isSampleMock =
+      preview.url === SAMPLE_LINKS.recipe.url ||
+      preview.url === SAMPLE_LINKS.trip.url;
+    if (isSampleMock) {
+      router.push({ pathname: '/reading', params: { kind: preview.kind, url: preview.url } });
+      return;
+    }
+    router.push({ pathname: '/analyze', params: { url: preview.url } });
   };
 
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [620, 0] });
