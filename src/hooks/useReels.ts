@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { SEED_REELS } from '@/data/seedReels';
-import { ReelCategory, ReelItem } from '@/types/reel';
+import { useReelsStore } from '@/context/ReelsContext';
+import { ReelCategory } from '@/types/reel';
 
 export type ViewStatus = 'ready' | 'loading' | 'error';
 
 export function useReels() {
-  const [reels, setReels] = useState<ReelItem[]>(SEED_REELS);
+  const { reels, addReel, getReelById } = useReelsStore();
   const [categoryFilter, setCategoryFilter] = useState<'all' | ReelCategory>(
     'all',
   );
@@ -53,10 +53,6 @@ export function useReels() {
     setStatus('ready');
   }, []);
 
-  const addReel = useCallback((item: ReelItem) => {
-    setReels((prev) => [item, ...prev]);
-  }, []);
-
   return {
     reels,
     filteredReels,
@@ -72,5 +68,6 @@ export function useReels() {
     clearFilters,
     retry,
     addReel,
+    getReelById,
   };
 }

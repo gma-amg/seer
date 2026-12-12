@@ -158,38 +158,6 @@ export default function VaultScreen() {
         />
       ) : (
         <ScrollView contentContainerStyle={styles.folderScrollContent}>
-          <Text style={styles.sectionLabel}>Folders</Text>
-          <View style={styles.folderGrid}>
-            <View style={styles.folderRow}>
-              <CategoryFolderCard
-                category={FOLDER_ORDER[0]}
-                count={categoryCounts[FOLDER_ORDER[0]]}
-                latestTitle={latestByCategory[FOLDER_ORDER[0]]}
-                onPress={handleOpenFolder}
-              />
-              <CategoryFolderCard
-                category={FOLDER_ORDER[1]}
-                count={categoryCounts[FOLDER_ORDER[1]]}
-                latestTitle={latestByCategory[FOLDER_ORDER[1]]}
-                onPress={handleOpenFolder}
-              />
-            </View>
-            <View style={styles.folderRow}>
-              <CategoryFolderCard
-                category={FOLDER_ORDER[2]}
-                count={categoryCounts[FOLDER_ORDER[2]]}
-                latestTitle={latestByCategory[FOLDER_ORDER[2]]}
-                onPress={handleOpenFolder}
-              />
-              <CategoryFolderCard
-                category={FOLDER_ORDER[3]}
-                count={categoryCounts[FOLDER_ORDER[3]]}
-                latestTitle={latestByCategory[FOLDER_ORDER[3]]}
-                onPress={handleOpenFolder}
-              />
-            </View>
-          </View>
-
           <View style={styles.mapSection}>
             <View style={styles.mapSectionHeader}>
               <Text style={styles.sectionLabelInline}>Saved Places Map</Text>
@@ -212,6 +180,40 @@ export default function VaultScreen() {
               height={210}
               onOpenReel={(reelId) => router.push(`/reel/${reelId}`)}
             />
+          </View>
+
+          <View style={styles.foldersSection}>
+            <Text style={styles.sectionLabel}>Folders</Text>
+            <View style={styles.folderGrid}>
+              <View style={styles.folderRow}>
+                <CategoryFolderCard
+                  category={FOLDER_ORDER[0]}
+                  count={categoryCounts[FOLDER_ORDER[0]]}
+                  latestTitle={latestByCategory[FOLDER_ORDER[0]]}
+                  onPress={handleOpenFolder}
+                />
+                <CategoryFolderCard
+                  category={FOLDER_ORDER[1]}
+                  count={categoryCounts[FOLDER_ORDER[1]]}
+                  latestTitle={latestByCategory[FOLDER_ORDER[1]]}
+                  onPress={handleOpenFolder}
+                />
+              </View>
+              <View style={styles.folderRow}>
+                <CategoryFolderCard
+                  category={FOLDER_ORDER[2]}
+                  count={categoryCounts[FOLDER_ORDER[2]]}
+                  latestTitle={latestByCategory[FOLDER_ORDER[2]]}
+                  onPress={handleOpenFolder}
+                />
+                <CategoryFolderCard
+                  category={FOLDER_ORDER[3]}
+                  count={categoryCounts[FOLDER_ORDER[3]]}
+                  latestTitle={latestByCategory[FOLDER_ORDER[3]]}
+                  onPress={handleOpenFolder}
+                />
+              </View>
+            </View>
           </View>
         </ScrollView>
       )}
@@ -302,8 +304,10 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.md,
   },
   mapSection: {
-    marginTop: tokens.spacing.xl,
     gap: tokens.spacing.sm,
+  },
+  foldersSection: {
+    marginTop: tokens.spacing.xl,
   },
   mapSectionHeader: {
     flexDirection: 'row',

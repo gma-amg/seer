@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { StateView } from '@/components/StateView';
-import { SEED_REELS } from '@/data/seedReels';
+import { useReelsStore } from '@/context/ReelsContext';
 import { tokens } from '@/theme/tokens';
 
 const SCREEN_BY_CATEGORY = {
@@ -16,7 +16,8 @@ const SCREEN_BY_CATEGORY = {
 export default function ReelDetailPlaceholderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const reel = SEED_REELS.find((item) => item.id === id);
+  const { getReelById } = useReelsStore();
+  const reel = id ? getReelById(id) : undefined;
 
   if (!reel) {
     return (
