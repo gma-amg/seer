@@ -23,6 +23,7 @@ const GOOGLE_PLACES_FIELD_MASK = [
   'places.priceLevel',
   'places.googleMapsUri',
   'places.websiteUri',
+  'places.internationalPhoneNumber',
   'places.nationalPhoneNumber',
   'places.currentOpeningHours.openNow',
   'places.regularOpeningHours.weekdayDescriptions',
@@ -395,7 +396,8 @@ async function lookupGooglePlace(query, coords) {
         weekdayHours: Array.isArray(p.regularOpeningHours?.weekdayDescriptions)
           ? p.regularOpeningHours.weekdayDescriptions
           : [],
-        phoneNumber: p.nationalPhoneNumber ?? null,
+        phoneNumber:
+          p.internationalPhoneNumber ?? p.nationalPhoneNumber ?? null,
         websiteUrl: p.websiteUri ?? null,
         googleMapsUrl: p.googleMapsUri ?? null,
         primaryType: p.primaryTypeDisplayName?.text ?? null,
