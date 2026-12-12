@@ -96,6 +96,8 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
   const [mapReady, setMapReady] = useState(false);
   const [useInlineFallback, setUseInlineFallback] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const selectedIdRef = useRef<string | null>(selectedPinId);
+  selectedIdRef.current = selectedPinId;
 
   useEffect(() => {
     if (pins.length === 0) {
@@ -153,13 +155,15 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
     return () => window.removeEventListener('message', handleMessage);
   }, [useInlineFallback]);
 
-  const inlineHtml = useMemo(
-    () =>
-      useInlineFallback
-        ? buildInlineLeafletHtml(mapPayloadPins, selectedPinId)
-        : '',
-    [useInlineFallback, mapPayloadPins, selectedPinId],
-  );
+  const inlineHtml = useMemo(() => {
+    if (!useInlineFallback) return '';
+    const preservedId =
+      selectedIdRef.current &&
+      mapPayloadPins.some((p) => p.id === selectedIdRef.current)
+        ? selectedIdRef.current
+        : (mapPayloadPins[0]?.id ?? null);
+    return buildInlineLeafletHtml(mapPayloadPins, preservedId);
+  }, [useInlineFallback, mapPayloadPins]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !mapReady) return;
