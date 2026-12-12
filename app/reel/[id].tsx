@@ -51,7 +51,7 @@ function PlaceDetailContent({
   details: PlaceDetails;
 }) {
   const router = useRouter();
-  const { toggleMustTryDish, isMustTryDish } = useReelsStore();
+  const { addMustTryDish, toggleMustTryDish, isMustTryDish } = useReelsStore();
   const [customDish, setCustomDish] = useState('');
   const gp = reel.orianeData?.googlePlace;
   const extracted = reel.orianeData?.extracted;
@@ -382,7 +382,7 @@ function PlaceDetailContent({
               onSubmitEditing={() => {
                 const dish = customDish.trim();
                 if (!dish) return;
-                toggleMustTryDish({
+                addMustTryDish({
                   reelId: reel.id,
                   placeName: details.placeName,
                   city: details.city,
@@ -397,7 +397,7 @@ function PlaceDetailContent({
               onPress={() => {
                 const dish = customDish.trim();
                 if (!dish) return;
-                toggleMustTryDish({
+                addMustTryDish({
                   reelId: reel.id,
                   placeName: details.placeName,
                   city: details.city,

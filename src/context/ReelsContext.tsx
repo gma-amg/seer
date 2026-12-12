@@ -8,6 +8,13 @@ interface ReelsContextValue {
   getReelById: (id: string) => ReelItem | undefined;
   recategorizeReel: (reelId: string, nextCategory: ReelCategory) => void;
   mustTryDishes: MustTryDish[];
+  addMustTryDish: (input: {
+    reelId: string;
+    placeName: string;
+    city: string;
+    dishName: string;
+    priceLabel: string;
+  }) => void;
   toggleMustTryDish: (input: {
     reelId: string;
     placeName: string;
@@ -147,6 +154,41 @@ export function ReelsProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const addMustTryDish = useCallback(
+    (input: {
+      reelId: string;
+      placeName: string;
+      city: string;
+      dishName: string;
+      priceLabel: string;
+    }) => {
+      const normalized = input.dishName.trim().toLowerCase();
+      if (!normalized) return;
+      setMustTryDishes((prev) => {
+        const exists = prev.some(
+          (d) =>
+            d.reelId === input.reelId &&
+            d.dishName.trim().toLowerCase() === normalized,
+        );
+        if (exists) return prev;
+        return [
+          {
+            id: `mt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            reelId: input.reelId,
+            placeName: input.placeName,
+            city: input.city,
+            dishName: input.dishName.trim(),
+            priceLabel: input.priceLabel,
+            tried: false,
+            addedAt: new Date().toISOString(),
+          },
+          ...prev,
+        ];
+      });
+    },
+    [],
+  );
+
   const toggleMustTryDish = useCallback(
     (input: {
       reelId: string;
@@ -215,6 +257,7 @@ export function ReelsProvider({ children }: { children: React.ReactNode }) {
         getReelById,
         recategorizeReel,
         mustTryDishes,
+        addMustTryDish,
         toggleMustTryDish,
         toggleDishTried,
         isMustTryDish,
