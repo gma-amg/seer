@@ -35,6 +35,7 @@ export const tokens = {
     category: {
       recipe: { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
       course: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
+      resource: { bg: '#E0F2FE', text: '#0369A1', border: '#BAE6FD' },
       place: { bg: '#D1FAE5', text: '#065F46', border: '#A7F3D0' },
       itinerary: { bg: '#EDE9FE', text: '#5B21B6', border: '#DDD6FE' },
       inspiration: { bg: '#FCE7F3', text: '#9D174D', border: '#FBCFE8' },

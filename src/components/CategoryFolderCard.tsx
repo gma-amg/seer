@@ -22,6 +22,11 @@ export const FOLDER_META: Record<
     subtitle: 'Certs & learning links',
     icon: 'school-outline',
   },
+  resource: {
+    title: 'Resources',
+    subtitle: 'Books, podcasts, YouTube & Substack',
+    icon: 'book-outline',
+  },
   place: {
     title: 'Places',
     subtitle: 'Restaurants & hotels',

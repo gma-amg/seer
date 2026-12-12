@@ -16,6 +16,7 @@ import { CourseDetailContent } from '@/components/details/CourseDetailContent';
 import { GeneralReelDetailContent } from '@/components/details/GeneralReelDetailContent';
 import { ItineraryDetailContent } from '@/components/details/ItineraryDetailContent';
 import { RecipeDetailContent } from '@/components/details/RecipeDetailContent';
+import { ResourceDetailContent } from '@/components/details/ResourceDetailContent';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
@@ -31,6 +32,7 @@ const ALL_CATEGORIES: ReelCategory[] = [
   'place',
   'recipe',
   'course',
+  'resource',
   'itinerary',
   'inspiration',
   'other',
@@ -583,6 +585,8 @@ export default function ReelDetailScreen() {
         <RecipeDetailContent reel={reel} details={reel.details} />
       ) : reel.details.kind === 'course' ? (
         <CourseDetailContent reel={reel} details={reel.details} />
+      ) : reel.details.kind === 'resource' ? (
+        <ResourceDetailContent reel={reel} details={reel.details} />
       ) : reel.details.kind === 'itinerary' ? (
         <ItineraryDetailContent reel={reel} details={reel.details} />
       ) : (

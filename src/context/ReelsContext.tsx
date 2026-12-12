@@ -2,11 +2,35 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from 'react';
 import { SEED_REELS } from '@/data/seedReels';
+import { getApiBaseUrl } from '@/services/reelPipeline';
 import { MustTryDish, ReelCategory, ReelDetails, ReelItem } from '@/types/reel';
+import {
+  getOrCreateGuestId,
+  readStoredJson,
+  writeStoredJson,
+} from '@/utils/storage';
+
+const STORAGE_REELS_KEY = 'seer:reels:v1';
+const STORAGE_MUST_TRY_KEY = 'seer:mustTry:v1';
+
+function loadInitialReels(): ReelItem[] {
+  const saved = readStoredJson<ReelItem[]>(STORAGE_REELS_KEY);
+  if (!Array.isArray(saved) || saved.length === 0) return SEED_REELS;
+  const savedIds = new Set(saved.map((r) => r.id));
+  const missingSeeds = SEED_REELS.filter((s) => !savedIds.has(s.id));
+  return [...saved, ...missingSeeds];
+}
+
+function loadInitialMustTry(): MustTryDish[] {
+  const saved = readStoredJson<MustTryDish[]>(STORAGE_MUST_TRY_KEY);
+  if (!Array.isArray(saved)) return INITIAL_MUST_TRY;
+  return saved;
+}
 
 interface ReelsContextValue {
   reels: ReelItem[];
@@ -48,13 +72,68 @@ const INITIAL_MUST_TRY: MustTryDish[] = [
 const ReelsContext = createContext<ReelsContextValue | null>(null);
 
 export function ReelsProvider({ children }: { children: React.ReactNode }) {
-  const [reels, setReels] = useState<ReelItem[]>(SEED_REELS);
+  const [reels, setReels] = useState<ReelItem[]>(loadInitialReels);
   const [mustTryDishes, setMustTryDishes] =
-    useState<MustTryDish[]>(INITIAL_MUST_TRY);
+    useState<MustTryDish[]>(loadInitialMustTry);
   const detailsCacheRef = useRef<Map<string, ReelDetails>>(new Map());
   const reelsByIdRef = useRef<Map<string, ReelItem>>(
-    new Map(SEED_REELS.map((item) => [item.id, item])),
+    new Map(reels.map((item) => [item.id, item])),
   );
+  const guestIdRef = useRef<string>(getOrCreateGuestId());
+  const hasHydratedRemoteRef = useRef(false);
+
+  // Sync from Supabase-backed vault endpoint if configured on the proxy
+  useEffect(() => {
+    let active = true;
+    const guestId = guestIdRef.current;
+    fetch(
+      `${getApiBaseUrl()}/api/vault/state?guestId=${encodeURIComponent(guestId)}`,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !json?.found) return;
+        if (Array.isArray(json.reels) && json.reels.length > 0) {
+          const remoteIds = new Set(json.reels.map((r: ReelItem) => r.id));
+          const missingSeeds = SEED_REELS.filter((s) => !remoteIds.has(s.id));
+          const merged = [...json.reels, ...missingSeeds];
+          merged.forEach((item) => reelsByIdRef.current.set(item.id, item));
+          setReels(merged);
+        }
+        if (Array.isArray(json.mustTryDishes)) {
+          setMustTryDishes(json.mustTryDishes);
+        }
+      })
+      .catch(() => {
+        // Local storage fallback stays active
+      })
+      .finally(() => {
+        if (active) hasHydratedRemoteRef.current = true;
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist locally on every change + debounce remote Supabase sync
+  useEffect(() => {
+    writeStoredJson(STORAGE_REELS_KEY, reels);
+    writeStoredJson(STORAGE_MUST_TRY_KEY, mustTryDishes);
+    if (!hasHydratedRemoteRef.current) return;
+    const timer = setTimeout(() => {
+      fetch(`${getApiBaseUrl()}/api/vault/state`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guestId: guestIdRef.current,
+          reels,
+          mustTryDishes,
+        }),
+      }).catch(() => {
+        // Ignore offline remote sync errors
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [reels, mustTryDishes]);
 
   const addReel = useCallback((item: ReelItem) => {
     reelsByIdRef.current.set(item.id, item);
@@ -136,6 +215,20 @@ export function ReelsProvider({ children }: { children: React.ReactNode }) {
                 topic: item.title,
                 courses: [],
                 keyTakeaways: [item.summary],
+              },
+            };
+          }
+          if (nextCategory === 'resource') {
+            return {
+              ...item,
+              category: 'resource',
+              details: {
+                kind: 'resource',
+                mediaType: 'article',
+                topic: item.title,
+                resources: [],
+                keyTakeaways: [item.summary],
+                tags: item.orianeData?.hashtags?.slice(0, 6) ?? [],
               },
             };
           }

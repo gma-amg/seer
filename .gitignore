@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 dist/
+.netlify/
 web-build/
 npm-debug.*
 *.jks

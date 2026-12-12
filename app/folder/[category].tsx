@@ -19,6 +19,7 @@ import { ReelCategory, ReelItem } from '@/types/reel';
 const VALID_CATEGORIES: ReelCategory[] = [
   'recipe',
   'course',
+  'resource',
   'place',
   'itinerary',
   'inspiration',

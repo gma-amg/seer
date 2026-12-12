@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Linking,
   Pressable,
@@ -10,8 +11,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryBadge } from '@/components/CategoryBadge';
+import { getApiBaseUrl } from '@/services/reelPipeline';
 import { tokens } from '@/theme/tokens';
-import { IngredientItem, RecipeDetails, ReelItem } from '@/types/reel';
+import {
+  IngredientItem,
+  LiveGroceryOffer,
+  RecipeDetails,
+  ReelItem,
+} from '@/types/reel';
 
 interface RecipeDetailContentProps {
   reel: ReelItem;
@@ -80,6 +87,45 @@ export function RecipeDetailContent({
     {},
   );
   const [ingredientQuery, setIngredientQuery] = useState('');
+  const [livePricesByName, setLivePricesByName] = useState<
+    Record<string, LiveGroceryOffer[]>
+  >({});
+  const [liveStatus, setLiveStatus] = useState<
+    'idle' | 'loading' | 'live' | 'fallback'
+  >('idle');
+
+  const fetchLivePrices = useCallback(async () => {
+    const names = details.ingredients.map((i) => i.name).filter(Boolean);
+    if (names.length === 0) return;
+    setLiveStatus('loading');
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/grocery/prices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ingredients: names }),
+      });
+      if (!res.ok) {
+        setLiveStatus('fallback');
+        return;
+      }
+      const json = await res.json();
+      if (json?.ok && json?.prices && typeof json.prices === 'object') {
+        setLivePricesByName(json.prices);
+        const hasAny = Object.values(json.prices).some(
+          (arr) => Array.isArray(arr) && arr.length > 0,
+        );
+        setLiveStatus(hasAny ? 'live' : 'fallback');
+      } else {
+        setLiveStatus('fallback');
+      }
+    } catch {
+      setLiveStatus('fallback');
+    }
+  }, [details.ingredients]);
+
+  useEffect(() => {
+    fetchLivePrices();
+  }, [fetchLivePrices]);
 
   const thumb = reel.orianeData?.thumbnailMediaUrl;
 
@@ -100,14 +146,29 @@ export function RecipeDetailContent({
     [details.ingredients, checkedIngredients],
   );
 
+  const getIngredientPriceAed = useCallback(
+    (item: IngredientItem) => {
+      const offers = livePricesByName[item.name] ?? item.liveOffers;
+      if (offers && offers.length > 0) {
+        return offers[0].priceAed;
+      }
+      return item.estimatedAed;
+    },
+    [livePricesByName],
+  );
+
   const remainingAed = useMemo(
     () =>
-      details.ingredients.reduce(
-        (sum, item) =>
-          checkedIngredients[item.name] ? sum : sum + item.estimatedAed,
-        0,
-      ),
-    [details.ingredients, checkedIngredients],
+      Math.round(
+        details.ingredients.reduce(
+          (sum, item) =>
+            checkedIngredients[item.name]
+              ? sum
+              : sum + getIngredientPriceAed(item),
+          0,
+        ) * 100,
+      ) / 100,
+    [details.ingredients, checkedIngredients, getIngredientPriceAed],
   );
 
   const toggleIngredient = (name: string) => {
@@ -207,8 +268,38 @@ export function RecipeDetailContent({
 
       <View style={styles.card}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Ingredients & UAE Delivery</Text>
-          <Text style={styles.meta}>AED estimates</Text>
+          <Text style={styles.sectionTitle}>Ingredients & UAE Prices</Text>
+          <Pressable
+            onPress={fetchLivePrices}
+            style={styles.livePriceBadge}
+            disabled={liveStatus === 'loading'}
+          >
+            {liveStatus === 'loading' ? (
+              <ActivityIndicator size="small" color={tokens.colors.accent} />
+            ) : (
+              <Ionicons
+                name={liveStatus === 'live' ? 'pulse-outline' : 'refresh-outline'}
+                size={13}
+                color={
+                  liveStatus === 'live'
+                    ? tokens.colors.success
+                    : tokens.colors.textSecondary
+                }
+              />
+            )}
+            <Text
+              style={[
+                styles.livePriceBadgeText,
+                liveStatus === 'live' && styles.livePriceBadgeTextLive,
+              ]}
+            >
+              {liveStatus === 'loading'
+                ? 'Fetching UAE prices…'
+                : liveStatus === 'live'
+                  ? 'Live UAE stores'
+                  : 'AED estimates · Refresh'}
+            </Text>
+          </Pressable>
         </View>
 
         <View style={styles.searchBox}>
@@ -274,6 +365,12 @@ export function RecipeDetailContent({
           filteredIngredients.map((ingredient) => {
             const isChecked = Boolean(checkedIngredients[ingredient.name]);
             const deliveryOptions = getDeliveryOptions(ingredient);
+            const liveOffers =
+              livePricesByName[ingredient.name] ?? ingredient.liveOffers ?? [];
+            const hasLive = liveOffers.length > 0;
+            const displayPrice = hasLive
+              ? `AED ${liveOffers[0].priceAed.toFixed(2)}`
+              : `~AED ${ingredient.estimatedAed}`;
             return (
               <View key={ingredient.name} style={styles.ingredientBlock}>
                 <Pressable
@@ -298,17 +395,54 @@ export function RecipeDetailContent({
                     >
                       {ingredient.name}
                     </Text>
-                    <Text style={styles.meta}>{ingredient.quantity}</Text>
+                    <Text style={styles.meta}>
+                      {ingredient.quantity}
+                      {hasLive ? ` · ${liveOffers[0].productTitle}` : ''}
+                    </Text>
                   </View>
                   <Text
                     style={[
                       styles.priceTag,
+                      hasLive && styles.priceTagLive,
                       isChecked && styles.checkedText,
                     ]}
                   >
-                    ~AED {ingredient.estimatedAed}
+                    {displayPrice}
                   </Text>
                 </Pressable>
+
+                {hasLive ? (
+                  <View style={styles.deliveryRow}>
+                    {liveOffers.map((offer, idx) => (
+                      <Pressable
+                        key={`${offer.store}-${idx}`}
+                        style={[
+                          styles.deliveryChip,
+                          idx === 0 && styles.deliveryChipBest,
+                        ]}
+                        onPress={() => Linking.openURL(offer.url)}
+                      >
+                        <Text
+                          style={[
+                            styles.deliveryChipText,
+                            idx === 0 && styles.deliveryChipBestText,
+                          ]}
+                        >
+                          {offer.store} · AED {offer.priceAed.toFixed(2)}
+                        </Text>
+                        <Ionicons
+                          name="open-outline"
+                          size={11}
+                          color={
+                            idx === 0
+                              ? tokens.colors.success
+                              : tokens.colors.textSecondary
+                          }
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
 
                 <View style={styles.deliveryRow}>
                   {deliveryOptions.map((opt, idx) => (
@@ -586,5 +720,27 @@ const styles = StyleSheet.create({
     flex: 1,
     ...tokens.typography.body,
     color: tokens.colors.textPrimary,
+  },
+  priceTagLive: {
+    color: tokens.colors.success,
+  },
+  livePriceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  livePriceBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: tokens.colors.textSecondary,
+  },
+  livePriceBadgeTextLive: {
+    color: tokens.colors.success,
   },
 });

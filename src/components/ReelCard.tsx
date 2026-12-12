@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { tokens } from '@/theme/tokens';
 import { ReelItem } from '@/types/reel';
 import { CategoryBadge } from './CategoryBadge';
+import { ResourceMediaPill } from './details/ResourceDetailContent';
 
 interface ReelCardProps {
   reel: ReelItem;
@@ -21,7 +22,12 @@ export function ReelCard({ reel, onPress }: ReelCardProps) {
       accessibilityLabel={`Open ${reel.title}`}
     >
       <View style={styles.topRow}>
-        <CategoryBadge category={reel.category} />
+        <View style={styles.badgeGroup}>
+          {reel.details.kind === 'resource' ? (
+            <ResourceMediaPill mediaType={reel.details.mediaType} />
+          ) : null}
+          <CategoryBadge category={reel.category} />
+        </View>
         <Text style={styles.sourceText}>
           {platformLabel} · {reel.creatorHandle}
         </Text>
@@ -71,6 +77,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: tokens.spacing.sm,
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs,
+    flexShrink: 0,
   },
   sourceText: {
     ...tokens.typography.caption,

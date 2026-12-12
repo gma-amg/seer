@@ -24,6 +24,7 @@ import { extractMapPins } from '@/utils/mapPins';
 const FOLDER_ORDER: ReelCategory[] = [
   'recipe',
   'course',
+  'resource',
   'place',
   'itinerary',
   'inspiration',
