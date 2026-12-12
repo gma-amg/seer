@@ -59,6 +59,7 @@ export default function LibraryScreen() {
                   onPress={() => setCategoryFilter(item.key)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: item.key === categoryFilter }}
+                  aria-pressed={item.key === categoryFilter}
                   style={[
                     styles.chip,
                     item.key === categoryFilter && styles.selected,

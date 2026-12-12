@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Image,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -110,18 +111,29 @@ export default function ReelDetailScreen() {
             {detail.ingredients.map((ingredient, index) => {
               const key = String(index);
               const done = checked.includes(key);
+              const toggle = () =>
+                setChecked((previous) =>
+                  previous.includes(key)
+                    ? previous.filter((value) => value !== key)
+                    : [...previous, key],
+                );
               return (
                 <Pressable
                   key={key}
                   accessibilityRole="checkbox"
                   aria-checked={done}
                   accessibilityLabel={ingredient.name}
-                  onPress={() =>
-                    setChecked((previous) =>
-                      done
-                        ? previous.filter((value) => value !== key)
-                        : [...previous, key],
-                    )
+                  onPress={toggle}
+                  onKeyDown={
+                    Platform.OS === 'web'
+                      ? (event) => {
+                          // RN Web handles Space for buttons, not checkbox roles.
+                          if (event.nativeEvent.key === ' ' || event.nativeEvent.key === 'Spacebar') {
+                            event.preventDefault();
+                            if (!event.nativeEvent.repeat) toggle();
+                          }
+                        }
+                      : undefined
                   }
                   style={styles.ingredient}
                 >
