@@ -74,22 +74,39 @@ export default function AnalyzeReelScreen() {
   const [fallbackTitle, setFallbackTitle] = useState('');
   const [fallbackNotes, setFallbackNotes] = useState('');
   const startedRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const runAnalysis = useCallback(async () => {
     const check = validateReelUrl(rawUrl);
     if (!check.valid) {
-      setState({ kind: 'error', message: check.error });
+      if (isMountedRef.current) {
+        setState({ kind: 'error', message: check.error });
+      }
       return;
     }
 
     setState({ kind: 'processing', step: 'oriane' });
     const result = await processReelUrl(check.url, check.platform, (step) => {
-      setState({ kind: 'processing', step });
+      if (isMountedRef.current) {
+        setState({ kind: 'processing', step });
+      }
     });
+
+    if (!isMountedRef.current) return;
 
     if (result.ok) {
       addReel(result.reel);
-      router.replace(`/reel/${result.reel.id}?fresh=1`);
+      router.replace({
+        pathname: '/reel/[id]',
+        params: { id: result.reel.id, fresh: '1' },
+      });
     } else if (result.reason === 'error') {
       setState({
         kind: 'error',
@@ -124,7 +141,10 @@ export default function AnalyzeReelScreen() {
       notes: fallbackNotes,
     });
     addReel(item);
-    router.replace(`/reel/${item.id}?fresh=1`);
+    router.replace({
+      pathname: '/reel/[id]',
+      params: { id: item.id, fresh: '1' },
+    });
   };
 
   return (
