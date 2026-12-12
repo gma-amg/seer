@@ -1,161 +1,156 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { PressScale } from '@/components/ui/Buttons';
+import { GlassPanel } from '@/components/ui/GlassPanel';
+import { Glow } from '@/components/ui/Glow';
+import { LineArt, LineArtName } from '@/components/ui/LineArt';
+import { Tag } from '@/components/ui/Tag';
+import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory } from '@/types/reel';
-
-export const FOLDER_META: Record<
-  ReelCategory,
-  {
-    title: string;
-    subtitle: string;
-    icon: React.ComponentProps<typeof Ionicons>['name'];
-  }
-> = {
-  recipe: {
-    title: 'Recipes',
-    subtitle: 'Ingredients & delivery',
-    icon: 'restaurant-outline',
-  },
-  course: {
-    title: 'Courses & Skills',
-    subtitle: 'Certs & learning links',
-    icon: 'school-outline',
-  },
-  place: {
-    title: 'Places',
-    subtitle: 'Restaurants & hotels',
-    icon: 'location-outline',
-  },
-  itinerary: {
-    title: 'Itineraries',
-    subtitle: 'Day-by-day plans',
-    icon: 'trail-sign-outline',
-  },
-};
 
 interface CategoryFolderCardProps {
   category: ReelCategory;
   count: number;
-  latestTitle?: string;
+  /** Overrides the tag text inside the folder (e.g. "Trip · 5 days"). */
+  tagLabel?: string;
+  showClip?: boolean;
   onPress: (category: ReelCategory) => void;
 }
 
+/** The signature frosted folder: tinted back, peeking line-art cards, glows, glass front. */
 export function CategoryFolderCard({
   category,
   count,
-  latestTitle,
+  tagLabel,
+  showClip,
   onPress,
 }: CategoryFolderCardProps) {
-  const meta = FOLDER_META[category];
-  const palette = tokens.colors.category[category];
+  const meta = COLLECTION_META[category];
+  const theme = tokens.colors.category[category];
+  const [first, second] = meta.thumbs;
 
   return (
-    <Pressable
+    <PressScale
       onPress={() => onPress(category)}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={styles.wrap}
       accessibilityRole="button"
-      accessibilityLabel={`Open ${meta.title} folder with ${count} saved reels`}
+      accessibilityLabel={`Open ${meta.title}, ${count} saves`}
     >
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.iconWrap,
-            { backgroundColor: palette.bg, borderColor: palette.border },
-          ]}
-        >
-          <Ionicons name={meta.icon} size={20} color={palette.text} />
-        </View>
-        <View style={styles.countPill}>
-          <Text style={styles.countText}>{count}</Text>
-        </View>
+      <View style={styles.folder}>
+        <View style={[styles.tab, { backgroundColor: theme.folderTint }]} />
+        <View style={[styles.back, { backgroundColor: theme.folderTint }]} />
+        <Thumb art={first.art} color={first.color} large />
+        <Thumb art={second.art} color={second.color} />
+        <Glow color={theme.glow[0]} size={70} opacity={0.9} style={{ left: 22, top: 72 }} />
+        <Glow color={theme.glow[1]} size={56} opacity={0.75} style={{ right: 14, top: 92 }} />
+        <GlassPanel style={styles.front}>
+          <Tag label={tagLabel ?? meta.tag} style={styles.tag} />
+          {showClip ? (
+            <Svg width={18} height={30} viewBox="0 0 22 34" style={styles.clip}>
+              <Path
+                d="M7 30V8a4 4 0 0 1 8 0v18a2 2 0 0 1-4 0V10"
+                fill="none"
+                stroke={tokens.colors.ink}
+                strokeWidth={1.4}
+                strokeLinecap="round"
+              />
+            </Svg>
+          ) : null}
+        </GlassPanel>
       </View>
-
-      <View style={styles.body}>
-        <Text style={styles.title}>{meta.title}</Text>
-        <Text style={styles.subtitle} numberOfLines={1}>
-          {meta.subtitle}
+      <View style={styles.caption}>
+        <Text style={styles.title} numberOfLines={1}>
+          {meta.title}
+        </Text>
+        <Text style={styles.count}>
+          {count} {count === 1 ? 'save' : 'saves'}
         </Text>
       </View>
+    </PressScale>
+  );
+}
 
-      <View style={styles.footer}>
-        <Text style={styles.latestText} numberOfLines={1}>
-          {latestTitle ?? 'No reels yet'}
-        </Text>
-        <Ionicons
-          name="chevron-forward"
-          size={14}
-          color={tokens.colors.textMuted}
-        />
-      </View>
-    </Pressable>
+function Thumb({ art, color, large }: { art: LineArtName; color: string; large?: boolean }) {
+  const w = large ? 86 : 66;
+  const h = large ? 66 : 52;
+  return (
+    <View style={[styles.thumb, large ? styles.thumbLarge : styles.thumbSmall, { width: w, height: h }]}>
+      <LineArt name={art} color={color} width={w} height={h} strokeWidth={large ? 1.6 : 2} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  wrap: {
     flex: 1,
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-    minHeight: 152,
-    justifyContent: 'space-between',
+    gap: 10,
   },
-  cardPressed: {
-    backgroundColor: tokens.colors.surfaceMuted,
+  folder: {
+    height: 156,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  tab: {
+    position: 'absolute',
+    left: 0,
+    top: 14,
+    width: 58,
+    height: 18,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
   },
-  iconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  back: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 26,
+    bottom: 0,
+    borderRadius: tokens.radius.card,
   },
-  countPill: {
-    minWidth: 26,
-    height: 24,
-    paddingHorizontal: tokens.spacing.sm,
-    borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+  thumb: {
+    position: 'absolute',
+    backgroundColor: tokens.colors.white,
+    borderRadius: tokens.radius.thumb,
+    boxShadow: tokens.shadow.thumb,
+    overflow: 'hidden',
   },
-  countText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
+  thumbLarge: {
+    left: 16,
+    top: 4,
+    transform: [{ rotate: '-5deg' }],
   },
-  body: {
-    gap: 2,
+  thumbSmall: {
+    right: 12,
+    top: 12,
+    transform: [{ rotate: '6deg' }],
+  },
+  front: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 54,
+    bottom: 0,
+  },
+  tag: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+  },
+  clip: {
+    position: 'absolute',
+    right: 14,
+    top: -14,
+  },
+  caption: {
+    paddingLeft: 4,
   },
   title: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
   },
-  subtitle: {
+  count: {
     ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.xs,
-    paddingTop: tokens.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: tokens.colors.surfaceMuted,
-  },
-  latestText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
-    flex: 1,
+    color: tokens.colors.muted,
+    marginTop: 2,
   },
 });

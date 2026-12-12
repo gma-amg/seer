@@ -1,71 +1,208 @@
 /**
- * Central design tokens for Seer.
- * Currently styled as a clean wireframe so a designer can reskin
- * the entire app from this single file without touching screen logic.
+ * Central design tokens for Seer (design kit v2, soft white).
+ * Mirrors seer-design-kit/tokens.json so the whole app can be reskinned here.
  */
+import { ReelCategory } from '@/types/reel';
+
+const palette = {
+  bg: '#FAFAF7',
+  surface1: '#FFFFFF',
+  surface2: '#F3F0EB',
+  hairline: '#ECE8E2',
+  glass: 'rgba(255,255,255,0.55)',
+  glassNav: 'rgba(255,255,255,0.72)',
+  ink: '#2B211D',
+  muted: '#6E6259',
+  placeholder: '#8A8079',
+  tomato: '#D8452B',
+  cobalt: '#2F4DB0',
+  butter: '#F5CE5A',
+  sky: '#A9D6DB',
+  cocoa: '#5B2418',
+  sage: '#6F9A6B',
+  blush: '#F2A99B',
+  cobaltTint: '#DCE3F5',
+  butterTint: '#FBEDC0',
+  processingWell: '#F7F5F1',
+  mapStreet: '#F0ECE6',
+  white: '#FFFFFF',
+  backdrop: '#E9E6E1',
+} as const;
+
+export type CategoryKind = 'recipe' | 'place' | 'trip' | 'other';
+
+export interface CategoryTheme {
+  kind: CategoryKind;
+  /** Line art / accent colour for this category. */
+  accent: string;
+  /** Text colour for category tags on white. */
+  tagText: string;
+  /** Border colour for category tags on white. */
+  tagBorder: string;
+  /** 5% tint used for image wells. */
+  well: string;
+  /** Folder back panel tint. */
+  folderTint: string;
+  /** Two glow colours behind frosted fronts. */
+  glow: [string, string];
+  /** Map pin ring colour. */
+  ring: string;
+}
+
+const categoryTheme: Record<ReelCategory, CategoryTheme> = {
+  recipe: {
+    kind: 'recipe',
+    accent: palette.tomato,
+    tagText: '#B83A23',
+    tagBorder: '#F2D3CB',
+    well: '#FDF3F0',
+    folderTint: '#F6E3DE',
+    glow: [palette.blush, palette.butter],
+    ring: palette.tomato,
+  },
+  place: {
+    kind: 'place',
+    accent: palette.cobalt,
+    tagText: palette.cobalt,
+    tagBorder: '#D6DDF2',
+    well: '#F1F4FB',
+    folderTint: '#E3E8F6',
+    glow: ['#8EA2E0', palette.sky],
+    ring: palette.cobalt,
+  },
+  itinerary: {
+    kind: 'trip',
+    accent: palette.tomato,
+    tagText: palette.ink,
+    tagBorder: '#EFE0A8',
+    well: '#FEFAEE',
+    folderTint: '#F8EDC9',
+    glow: [palette.butter, palette.blush],
+    ring: '#C9A227',
+  },
+  course: {
+    kind: 'other',
+    accent: palette.sage,
+    tagText: palette.ink,
+    tagBorder: '#CFE6E9',
+    well: '#F2F8F9',
+    folderTint: '#E2F0F1',
+    glow: [palette.sky, '#B5D3A8'],
+    ring: palette.sage,
+  },
+};
+
+export const fonts = {
+  display: 'Fraunces_400Regular',
+  displayMedium: 'Fraunces_500Medium',
+  displaySemiBold: 'Fraunces_600SemiBold',
+  ui: 'DMSans_400Regular',
+  uiMedium: 'DMSans_500Medium',
+  uiBold: 'DMSans_700Bold',
+  hand: 'CaveatBrush_400Regular',
+} as const;
+
 export const tokens = {
   colors: {
-    // Surfaces
-    canvasOuter: '#E5E7EB', // Desktop backdrop around mobile frame
-    background: '#FAFAFA',
-    surface: '#FFFFFF',
-    surfaceMuted: '#F3F4F6',
-
-    // Borders
-    border: '#E5E7EB',
-    borderStrong: '#D1D5DB',
-
-    // Text
-    textPrimary: '#111827',
-    textSecondary: '#4B5563',
-    textMuted: '#9CA3AF',
-    textOnAccent: '#FFFFFF',
-
-    // Interactive / Accent (neutral wireframe black)
-    accent: '#111827',
-    accentSubtle: '#F3F4F6',
-
-    // Feedback
-    danger: '#B91C1C',
-    dangerBg: '#FEF2F2',
-    success: '#047857',
-    successBg: '#ECFDF5',
-
-    // Category tags (subtle wireframe differentiation)
-    category: {
-      recipe: { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
-      course: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
-      place: { bg: '#D1FAE5', text: '#065F46', border: '#A7F3D0' },
-      itinerary: { bg: '#EDE9FE', text: '#5B21B6', border: '#DDD6FE' },
-    },
+    ...palette,
+    category: categoryTheme,
   },
+
+  fonts,
 
   spacing: {
-    xs: 4,
-    sm: 8,
-    md: 12,
-    lg: 16,
+    xxs: 4,
+    xs: 8,
+    sm: 12,
+    md: 16,
+    lg: 20,
     xl: 24,
     xxl: 32,
+    section: 36,
+    xxxl: 40,
   },
 
+  /** Side margin for every screen. */
+  screenMargin: 20,
+
   radius: {
-    sm: 6,
-    md: 10,
-    lg: 14,
+    thumb: 10,
+    md: 14,
+    card: 20,
+    lg: 24,
     pill: 999,
   },
 
   typography: {
-    title: { fontSize: 22, fontWeight: '700' as const, lineHeight: 28 },
-    heading: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22 },
-    body: { fontSize: 14, fontWeight: '400' as const, lineHeight: 20 },
-    caption: { fontSize: 12, fontWeight: '500' as const, lineHeight: 16 },
-    micro: { fontSize: 11, fontWeight: '600' as const, lineHeight: 14 },
+    displayXL: {
+      fontFamily: fonts.display,
+      fontSize: 34,
+      lineHeight: 38,
+      letterSpacing: -0.85,
+    },
+    displayL: {
+      fontFamily: fonts.display,
+      fontSize: 28,
+      lineHeight: 32,
+      letterSpacing: -0.6,
+    },
+    section: {
+      fontFamily: fonts.display,
+      fontSize: 24,
+      lineHeight: 28,
+      letterSpacing: -0.48,
+    },
+    title: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22 },
+    body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 24 },
+    cardTitle: { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 19 },
+    small: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20 },
+    smallMedium: { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 20 },
+    helper: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18 },
+    caption: { fontFamily: fonts.ui, fontSize: 12, lineHeight: 16 },
+    captionMedium: { fontFamily: fonts.uiMedium, fontSize: 12, lineHeight: 16 },
+    tag: { fontFamily: fonts.uiMedium, fontSize: 11, lineHeight: 14 },
+    hand: { fontFamily: fonts.hand, fontSize: 21, lineHeight: 24 },
+  },
+
+  shadow: {
+    soft: '0px 10px 30px rgba(43,33,29,0.05)',
+    folder: '0px 12px 28px rgba(43,33,29,0.06)',
+    thumb: '0px 4px 12px rgba(43,33,29,0.08)',
+    nav: '0px 16px 36px rgba(43,33,29,0.10)',
+    cta: '0px 8px 18px rgba(216,69,43,0.28)',
+  },
+
+  motion: {
+    fast: 150,
+    base: 250,
+    celebrate: 600,
+  },
+
+  size: {
+    buttonHeight: 52,
+    touchMin: 44,
+    navHeight: 64,
+    icon: 21,
+  },
+
+  blur: {
+    glass: 14,
+    nav: 18,
+    glow: 22,
+  },
+
+  lineArt: {
+    strokeWidth: 1.5,
   },
 
   layout: {
-    mobileFrameMaxWidth: 430,
-    tabBarHeight: 62,
+    mobileFrameWidth: 390,
+    mobileFrameMaxHeight: 860,
+    /** Space to leave at the bottom of scroll views for the floating nav. */
+    navClearance: 120,
   },
 } as const;
+
+export function getCategoryTheme(category: ReelCategory): CategoryTheme {
+  return categoryTheme[category];
+}

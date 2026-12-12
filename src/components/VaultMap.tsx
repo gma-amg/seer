@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { PressScale } from '@/components/ui/Buttons';
+import { Icon } from '@/components/ui/Icon';
 import { tokens } from '@/theme/tokens';
 import { MapPin } from '@/utils/mapPins';
 
@@ -40,28 +41,32 @@ function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F4F6; }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F0EB; }
     .seer-pin {
-      width: 24px;
-      height: 24px;
+      width: 30px;
+      height: 30px;
       border-radius: 999px;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      background: #FFFFFF;
+      border: 1.5px solid #2F4DB0;
+      box-shadow: 0 6px 14px rgba(43,33,29,0.12);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #FFFFFF;
-      font: 700 11px/1 system-ui, -apple-system, sans-serif;
-      transition: transform 0.12s ease;
+      transition: transform 0.15s ease;
     }
-    .seer-pin.place { background: #065F46; }
-    .seer-pin.itinerary { background: #5B21B6; }
+    .seer-pin svg { width: 15px; height: 15px; }
+    .seer-pin.place { border-color: #2F4DB0; color: #2F4DB0; }
+    .seer-pin.itinerary { border-color: #C9A227; color: #2B211D; }
     .seer-pin.selected {
-      transform: scale(1.22);
-      border-color: #111827;
+      transform: scale(1.18);
+      background: #2B211D;
+      border-color: #2B211D;
+      color: #FFFFFF;
       z-index: 999;
     }
-    .leaflet-control-attribution { font-size: 9px !important; }
+    .leaflet-control-attribution { font-size: 9px !important; background: rgba(255,255,255,0.7) !important; }
+    .leaflet-bar { border: 1px solid #ECE8E2 !important; box-shadow: none !important; border-radius: 14px !important; overflow: hidden; }
+    .leaflet-bar a { color: #2B211D !important; }
   </style>
 </head>
 <body>
@@ -81,12 +86,14 @@ function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
     const markers = {};
 
     function makeIcon(pin, isSelected) {
-      const letter = pin.category === 'place' ? 'P' : 'I';
+      const glyph = pin.category === 'place'
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>';
       return L.divIcon({
         className: '',
-        html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + letter + '</div>',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + glyph + '</div>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
       });
     }
 
@@ -169,7 +176,7 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
       <View style={[styles.mapBox, { height }]}>
         {Platform.OS === 'web' ? (
           React.createElement('iframe', {
-            title: 'Saved Places Map',
+            title: 'Saved places map',
             srcDoc: mapHtml,
             sandbox: 'allow-scripts',
             style: {
@@ -181,60 +188,53 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
           })
         ) : (
           <View style={styles.nativeFallback}>
-            <Ionicons
-              name="map-outline"
-              size={22}
-              color={tokens.colors.textMuted}
-            />
-            <Text style={styles.nativeFallbackText}>
-              {pins.length} saved pins in Dubai
-            </Text>
+            <Icon name="map" size={24} color={tokens.colors.cobalt} />
+            <Text style={styles.nativeFallbackText}>{pins.length} saved pins</Text>
           </View>
         )}
       </View>
 
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#065F46' }]} />
+          <View style={[styles.legendDot, { borderColor: tokens.colors.category.place.ring }]} />
           <Text style={styles.legendText}>Places</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#5B21B6' }]} />
-          <Text style={styles.legendText}>Itinerary stops</Text>
+          <View style={[styles.legendDot, { borderColor: tokens.colors.category.itinerary.ring }]} />
+          <Text style={styles.legendText}>Trip stops</Text>
         </View>
         <Text style={styles.legendCount}>{pins.length} pins</Text>
       </View>
 
       {selectedPin ? (
-        <Pressable
+        <PressScale
           onPress={() => onOpenReel(selectedPin.reelId)}
-          style={({ pressed }) => [
-            styles.selectedBar,
-            pressed && styles.selectedBarPressed,
-          ]}
+          style={styles.selectedBar}
           accessibilityRole="button"
           accessibilityLabel={`Open ${selectedPin.title}`}
         >
+          <View
+            style={[
+              styles.selectedThumb,
+              { backgroundColor: tokens.colors.category[selectedPin.category].well },
+            ]}
+          >
+            <Icon
+              name={selectedPin.category === 'place' ? 'pin' : 'navigate'}
+              size={20}
+              color={selectedPin.category === 'place' ? tokens.colors.cobalt : tokens.colors.ink}
+            />
+          </View>
           <View style={styles.selectedInfo}>
-            <Text style={styles.selectedKind}>
-              {selectedPin.kindLabel} · {selectedPin.priceLabel}
-            </Text>
             <Text style={styles.selectedTitle} numberOfLines={1}>
               {selectedPin.title}
             </Text>
             <Text style={styles.selectedSubtitle} numberOfLines={1}>
-              {selectedPin.subtitle}
+              {selectedPin.kindLabel} · {selectedPin.priceLabel}
             </Text>
           </View>
-          <View style={styles.openChip}>
-            <Text style={styles.openChipText}>Open</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color={tokens.colors.textPrimary}
-            />
-          </View>
-        </Pressable>
+          <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
+        </PressScale>
       ) : null}
     </View>
   );
@@ -242,35 +242,34 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: tokens.colors.surface,
+    backgroundColor: tokens.colors.surface1,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
+    borderColor: tokens.colors.hairline,
     borderRadius: tokens.radius.lg,
     overflow: 'hidden',
   },
   mapBox: {
     width: '100%',
-    backgroundColor: tokens.colors.surfaceMuted,
+    backgroundColor: tokens.colors.surface2,
   },
   nativeFallback: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: tokens.spacing.xs,
+    gap: 8,
   },
   nativeFallbackText: {
     ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    color: tokens.colors.muted,
   },
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.md,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
+    gap: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: tokens.colors.border,
-    backgroundColor: tokens.colors.surfaceMuted,
+    borderTopColor: tokens.colors.hairline,
   },
   legendItem: {
     flexDirection: 'row',
@@ -278,60 +277,47 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   legendDot: {
-    width: 8,
-    height: 8,
+    width: 10,
+    height: 10,
     borderRadius: tokens.radius.pill,
+    borderWidth: 1.5,
+    backgroundColor: tokens.colors.white,
   },
   legendText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
+    ...tokens.typography.caption,
+    color: tokens.colors.ink,
   },
   legendCount: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
     marginLeft: 'auto',
   },
   selectedBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.md,
-    padding: tokens.spacing.md,
+    gap: 12,
+    padding: 12,
     borderTopWidth: 1,
-    borderTopColor: tokens.colors.border,
-    backgroundColor: tokens.colors.surface,
+    borderTopColor: tokens.colors.hairline,
   },
-  selectedBarPressed: {
-    backgroundColor: tokens.colors.surfaceMuted,
+  selectedThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: tokens.radius.thumb,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   selectedInfo: {
     flex: 1,
     gap: 2,
   },
-  selectedKind: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
-  },
   selectedTitle: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.title,
+    fontSize: 17,
+    color: tokens.colors.ink,
   },
   selectedSubtitle: {
     ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  openChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 6,
-    borderRadius: tokens.radius.sm,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-  },
-  openChipText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
+    color: tokens.colors.muted,
   },
 });

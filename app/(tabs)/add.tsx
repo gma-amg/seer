@@ -1,18 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
-import { ReelCard } from '@/components/ReelCard';
+import { SaveCard } from '@/components/SaveCard';
+import { PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
+import { Chip } from '@/components/ui/Chip';
+import { EyeE } from '@/components/ui/EyeE';
+import { HandNote } from '@/components/ui/HandNote';
+import { Icon } from '@/components/ui/Icon';
+import { SaveBar } from '@/components/ui/SaveBar';
+import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
 import {
   createFallbackReel,
@@ -22,39 +20,23 @@ import {
   SAMPLE_DEMO_URLS,
   validateReelUrl,
 } from '@/services/reelPipeline';
+import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
-import {
-  CATEGORY_LABELS,
-  ReelCategory,
-  ReelItem,
-  ReelPlatform,
-} from '@/types/reel';
+import { ReelCategory, ReelItem, ReelPlatform } from '@/types/reel';
+import { platformLabel } from '@/utils/format';
 
 type ScreenMode =
-  | { kind: 'idle' }
-  | { kind: 'processing'; step: PipelineStep }
-  | { kind: 'success'; reel: ReelItem }
-  | { kind: 'not_indexed'; url: string; platform: ReelPlatform };
+  | { kind: 'paste' }
+  | { kind: 'reading'; step: PipelineStep; url: string }
+  | { kind: 'ready'; reel: ReelItem }
+  | { kind: 'needs_input'; url: string; platform: ReelPlatform }
+  | { kind: 'failed'; url: string; message: string };
 
-const PIPELINE_STEPS: { key: PipelineStep; label: string; detail: string }[] = [
-  {
-    key: 'oriane',
-    label: 'Fetching from Oriane',
-    detail: 'Transcript, on-screen text, caption & frames',
-  },
-  {
-    key: 'classify',
-    label: 'Classifying reel',
-    detail: 'Sorting into Recipe, Courses, Place, or Itinerary',
-  },
-  {
-    key: 'enrich',
-    label: 'Adding UAE (AED) layer',
-    detail: 'Prices, links, map pins & structured notes',
-  },
+const READING_STEPS: { key: PipelineStep; label: string }[] = [
+  { key: 'oriane', label: 'Watching the video' },
+  { key: 'classify', label: 'Working out what it is' },
+  { key: 'enrich', label: 'Adding prices & map pins' },
 ];
-
-const CATEGORIES: ReelCategory[] = ['recipe', 'course', 'place', 'itinerary'];
 
 function stepIndex(step: PipelineStep): number {
   if (step === 'oriane') return 0;
@@ -63,58 +45,77 @@ function stepIndex(step: PipelineStep): number {
   return 3;
 }
 
-export default function AddReelScreen() {
+const OPEN_LABEL: Record<ReelCategory, string> = {
+  recipe: 'Open recipe',
+  place: 'Open place',
+  itinerary: 'Open trip',
+  course: 'Open course',
+};
+
+export default function SaveScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ url?: string }>();
   const { addReel } = useReelsStore();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [url, setUrl] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [mode, setMode] = useState<ScreenMode>({ kind: 'idle' });
+  const [mode, setMode] = useState<ScreenMode>({ kind: 'paste' });
+  const [suggested, setSuggested] = useState<ReelCategory | null>(null);
 
-  // Fallback form state (when a reel isn't in Oriane's index yet)
-  const [fallbackCategory, setFallbackCategory] =
-    useState<ReelCategory>('place');
+  const [fallbackCategory, setFallbackCategory] = useState<ReelCategory>('place');
   const [fallbackTitle, setFallbackTitle] = useState('');
   const [fallbackNotes, setFallbackNotes] = useState('');
 
+  const cardWidth = Math.min(windowWidth, tokens.layout.mobileFrameWidth) - tokens.screenMargin * 2 - 40;
   const detectedPlatform = useMemo(() => detectPlatform(url), [url]);
 
-  const handleAnalyze = async (overrideUrl?: string) => {
-    const candidate = overrideUrl ?? url;
-    const check = validateReelUrl(candidate);
-    if (!check.valid) {
-      setValidationError(check.error);
-      return;
-    }
+  const handleAnalyze = useCallback(
+    async (candidate: string) => {
+      const check = validateReelUrl(candidate);
+      if (!check.valid) {
+        setValidationError(check.error);
+        return;
+      }
+      setValidationError(null);
+      setMode({ kind: 'reading', step: 'oriane', url: check.url });
 
-    setValidationError(null);
-    setMode({ kind: 'processing', step: 'oriane' });
-
-    const result = await processReelUrl(check.url, check.platform, (step) => {
-      setMode({ kind: 'processing', step });
-    });
-
-    if (result.ok) {
-      addReel(result.reel);
-      setMode({ kind: 'success', reel: result.reel });
-      setUrl('');
-    } else if (result.reason === 'error') {
-      setValidationError(result.message ?? 'Oriane API request failed.');
-      setMode({ kind: 'idle' });
-    } else {
-      setFallbackTitle('');
-      setFallbackNotes('');
-      setFallbackCategory('place');
-      setMode({
-        kind: 'not_indexed',
-        url: result.url,
-        platform: result.platform,
+      const result = await processReelUrl(check.url, check.platform, (step) => {
+        setMode({ kind: 'reading', step, url: check.url });
       });
+
+      if (result.ok) {
+        addReel(result.reel);
+        setSuggested(result.reel.category);
+        setMode({ kind: 'ready', reel: result.reel });
+        setUrl('');
+      } else if (result.reason === 'error') {
+        setMode({
+          kind: 'failed',
+          url: result.url,
+          message: result.message ?? 'Seer could not read that link.',
+        });
+      } else {
+        setFallbackTitle('');
+        setFallbackNotes('');
+        setFallbackCategory('place');
+        setMode({ kind: 'needs_input', url: result.url, platform: result.platform });
+      }
+    },
+    [addReel],
+  );
+
+  useEffect(() => {
+    if (typeof params.url === 'string' && params.url.length > 0) {
+      const incoming = params.url;
+      router.setParams({ url: undefined });
+      setUrl(incoming);
+      handleAnalyze(incoming);
     }
-  };
+  }, [params.url, router, handleAnalyze]);
 
   const handleSaveFallback = () => {
-    if (mode.kind !== 'not_indexed') return;
+    if (mode.kind !== 'needs_input') return;
     const item = createFallbackReel({
       url: mode.url,
       platform: mode.platform,
@@ -123,284 +124,199 @@ export default function AddReelScreen() {
       notes: fallbackNotes,
     });
     addReel(item);
-    setMode({ kind: 'success', reel: item });
+    setSuggested(item.category);
+    setMode({ kind: 'ready', reel: item });
     setUrl('');
   };
 
-  const resetScreen = () => {
-    setMode({ kind: 'idle' });
+  const reset = () => {
+    setMode({ kind: 'paste' });
     setValidationError(null);
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Add Reel</Text>
-        <Text style={styles.headerSubtitle}>
-          Paste an Instagram or TikTok link to extract & sort
-        </Text>
-      </View>
+      <View style={styles.sheet}>
+        <View style={styles.grabber} />
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {mode.kind === 'paste' ? (
+            <View style={styles.block}>
+              <Text style={styles.title} accessibilityRole="header">
+                Save something
+              </Text>
+              <SaveBar
+                value={url}
+                onChangeText={(text) => {
+                  setUrl(text);
+                  if (validationError) setValidationError(null);
+                }}
+                onSubmit={() => handleAnalyze(url)}
+                autoFocus={false}
+              />
+              {detectedPlatform ? (
+                <Tag label={`Looks like ${platformLabel(detectedPlatform)}`} />
+              ) : null}
+              {validationError ? <Text style={styles.error}>{validationError}</Text> : null}
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.card}>
-          <View style={styles.labelRow}>
-            <Text style={styles.fieldLabel}>Reel URL</Text>
-            {detectedPlatform ? (
-              <View style={styles.platformBadge}>
-                <Text style={styles.platformBadgeText}>
-                  {detectedPlatform === 'instagram' ? 'Instagram' : 'TikTok'}
-                </Text>
+              <View style={styles.samples}>
+                <Text style={styles.label}>Or try one of these</Text>
+                {SAMPLE_DEMO_URLS.map((sample) => (
+                  <PressScale
+                    key={sample.url}
+                    onPress={() => {
+                      setUrl(sample.url);
+                      handleAnalyze(sample.url);
+                    }}
+                    style={styles.sampleRow}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Try ${sample.label}`}
+                  >
+                    <View style={styles.sampleCopy}>
+                      <Text style={styles.sampleTitle}>{sample.label}</Text>
+                      <Text style={styles.sampleUrl} numberOfLines={1}>
+                        {sample.url}
+                      </Text>
+                    </View>
+                    <Tag label={sample.badge} />
+                  </PressScale>
+                ))}
               </View>
-            ) : null}
-          </View>
-
-          <View style={styles.inputRow}>
-            <TextInput
-              value={url}
-              onChangeText={(text) => {
-                setUrl(text);
-                if (validationError) setValidationError(null);
-                if (mode.kind === 'not_indexed') setMode({ kind: 'idle' });
-              }}
-              placeholder="https://www.instagram.com/reel/..."
-              placeholderTextColor={tokens.colors.textMuted}
-              style={styles.input}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              editable={mode.kind !== 'processing'}
-            />
-            {url.length > 0 && mode.kind !== 'processing' ? (
-              <Pressable
-                onPress={() => setUrl('')}
-                hitSlop={8}
-                accessibilityLabel="Clear URL"
-              >
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={tokens.colors.textMuted}
-                />
-              </Pressable>
-            ) : null}
-          </View>
-
-          {validationError ? (
-            <Text style={styles.errorText}>{validationError}</Text>
+            </View>
           ) : null}
 
-          <Pressable
-            onPress={() => handleAnalyze()}
-            disabled={mode.kind === 'processing'}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              mode.kind === 'processing' && styles.primaryButtonDisabled,
-              pressed && styles.buttonPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Analyze Reel"
-          >
-            <Text style={styles.primaryButtonText}>
-              {mode.kind === 'processing' ? 'Processing...' : 'Analyze Reel'}
-            </Text>
-          </Pressable>
-        </View>
-
-        {mode.kind === 'processing' ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionHeading}>Processing pipeline</Text>
-            <View style={styles.stepsList}>
-              {PIPELINE_STEPS.map((s, idx) => {
-                const currentIdx = stepIndex(mode.step);
-                const isDone = idx < currentIdx;
-                const isActive = idx === currentIdx;
-                return (
-                  <View key={s.key} style={styles.stepRow}>
-                    <View style={styles.stepIconWrap}>
-                      {isDone ? (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={18}
-                          color={tokens.colors.success}
-                        />
-                      ) : isActive ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={tokens.colors.accent}
-                        />
-                      ) : (
-                        <View style={styles.stepDot} />
-                      )}
+          {mode.kind === 'reading' ? (
+            <View style={[styles.block, styles.centered]}>
+              <View style={styles.linkThumb}>
+                <Icon name="external" size={16} color={tokens.colors.muted} />
+                <Text style={styles.linkText} numberOfLines={1}>
+                  {mode.url.replace(/^https?:\/\/(www\.)?/, '')}
+                </Text>
+              </View>
+              <EyeE size={72} motion="scan" />
+              <Text style={styles.readingTitle}>Seer is reading your save…</Text>
+              <View style={styles.steps}>
+                {READING_STEPS.map((s, idx) => {
+                  const current = stepIndex(mode.step);
+                  const done = idx < current;
+                  const active = idx === current;
+                  return (
+                    <View key={s.key} style={[styles.stepRow, !done && !active && styles.stepPending]}>
+                      <View style={[styles.stepCheck, done && styles.stepCheckDone]}>
+                        {done ? <Icon name="check" size={13} color={tokens.colors.white} strokeWidth={2} /> : null}
+                      </View>
+                      <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{s.label}</Text>
                     </View>
-                    <View style={styles.stepCopy}>
-                      <Text
-                        style={[
-                          styles.stepTitle,
-                          isActive && styles.stepTitleActive,
-                        ]}
-                      >
-                        {s.label}
-                      </Text>
-                      <Text style={styles.stepDetail}>{s.detail}</Text>
-                    </View>
-                  </View>
-                );
-              })}
+                  );
+                })}
+              </View>
             </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        {mode.kind === 'not_indexed' ? (
-          <View style={styles.card}>
-            <View style={styles.fallbackBanner}>
-              <Ionicons
-                name="information-circle-outline"
-                size={18}
-                color={tokens.colors.textPrimary}
+          {mode.kind === 'ready' ? (
+            <View style={[styles.block, styles.centered]}>
+              <View style={styles.readyHead}>
+                <EyeE size={56} motion="wink" />
+                <HandNote text="got it!" size={30} style={styles.gotIt} />
+              </View>
+              <SaveCard
+                reel={mode.reel}
+                width={cardWidth}
+                onPress={(reel) => router.push(`/reel/${reel.id}`)}
               />
-              <Text style={styles.fallbackBannerText}>
-                Not in Oriane&apos;s index yet. Pick a folder and add a quick
-                note so you can still save it.
+              <View style={styles.suggestRow}>
+                <Text style={styles.label}>Saving to</Text>
+                <View style={styles.suggestChips}>
+                  {COLLECTION_ORDER.map((category) => (
+                    <Chip
+                      key={category}
+                      label={COLLECTION_META[category].title}
+                      active={(suggested ?? mode.reel.category) === category}
+                      onPress={() => setSuggested(category)}
+                    />
+                  ))}
+                </View>
+              </View>
+              <View style={styles.actions}>
+                <PrimaryButton
+                  label={OPEN_LABEL[mode.reel.category]}
+                  onPress={() => router.push(`/reel/${mode.reel.id}`)}
+                  style={styles.flex}
+                />
+                <SecondaryButton label="Done" onPress={reset} />
+              </View>
+              {mode.reel.orianeData ? (
+                <View style={styles.fullWidth}>
+                  <OrianeDataPreview data={mode.reel.orianeData} creatorHandle={mode.reel.creatorHandle} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {mode.kind === 'needs_input' ? (
+            <View style={styles.block}>
+              <EyeE size={56} motion="glance" />
+              <Text style={styles.title}>Help Seer out?</Text>
+              <Text style={styles.body}>
+                This one isn&apos;t readable yet. Pick a collection and add a quick note so it&apos;s still saved.
               </Text>
-            </View>
-
-            <Text style={styles.fieldLabel}>Folder</Text>
-            <View style={styles.categoryPickerRow}>
-              {CATEGORIES.map((cat) => {
-                const active = fallbackCategory === cat;
-                return (
-                  <Pressable
-                    key={cat}
-                    onPress={() => setFallbackCategory(cat)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text
-                      style={[styles.chipText, active && styles.chipTextActive]}
-                    >
-                      {CATEGORY_LABELS[cat]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text style={styles.fieldLabel}>Title</Text>
-            <TextInput
-              value={fallbackTitle}
-              onChangeText={setFallbackTitle}
-              placeholder="e.g. New ramen spot in DIFC"
-              placeholderTextColor={tokens.colors.textMuted}
-              style={styles.textField}
-            />
-
-            <Text style={styles.fieldLabel}>Notes (optional)</Text>
-            <TextInput
-              value={fallbackNotes}
-              onChangeText={setFallbackNotes}
-              placeholder="Key takeaway, dish, or reminder..."
-              placeholderTextColor={tokens.colors.textMuted}
-              style={[styles.textField, styles.textArea]}
-              multiline
-            />
-
-            <View style={styles.actionRow}>
-              <Pressable
-                onPress={resetScreen}
-                style={styles.secondaryButton}
-              >
-                <Text style={styles.secondaryButtonText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleSaveFallback}
-                style={[styles.primaryButton, styles.flexButton]}
-              >
-                <Text style={styles.primaryButtonText}>Save to Vault</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {mode.kind === 'success' ? (
-          <View style={styles.successBlock}>
-            <View style={styles.successBanner}>
-              <Ionicons
-                name="checkmark-circle"
-                size={18}
-                color={tokens.colors.success}
+              <Text style={styles.label}>Collection</Text>
+              <View style={styles.suggestChips}>
+                {COLLECTION_ORDER.map((category) => (
+                  <Chip
+                    key={category}
+                    label={COLLECTION_META[category].title}
+                    active={fallbackCategory === category}
+                    onPress={() => setFallbackCategory(category)}
+                  />
+                ))}
+              </View>
+              <Text style={styles.label}>Title</Text>
+              <TextInput
+                value={fallbackTitle}
+                onChangeText={setFallbackTitle}
+                placeholder="e.g. New ramen spot in DIFC"
+                placeholderTextColor={tokens.colors.placeholder}
+                style={styles.field}
               />
-              <Text style={styles.successBannerText}>
-                Saved to {CATEGORY_LABELS[mode.reel.category]} folder
-                {mode.reel.category === 'place' ||
-                mode.reel.category === 'itinerary'
-                  ? ' & pinned on Vault Map'
-                  : ''}
-              </Text>
-            </View>
-
-            <ReelCard
-              reel={mode.reel}
-              onPress={(item) => router.push(`/reel/${item.id}`)}
-            />
-
-            {mode.reel.orianeData ? (
-              <OrianeDataPreview
-                data={mode.reel.orianeData}
-                creatorHandle={mode.reel.creatorHandle}
+              <Text style={styles.label}>Note (optional)</Text>
+              <TextInput
+                value={fallbackNotes}
+                onChangeText={setFallbackNotes}
+                placeholder="A dish, a takeaway, a reminder…"
+                placeholderTextColor={tokens.colors.placeholder}
+                style={[styles.field, styles.textArea]}
+                multiline
               />
-            ) : null}
-
-            <View style={styles.actionRow}>
-              <Pressable
-                onPress={resetScreen}
-                style={styles.secondaryButton}
-              >
-                <Text style={styles.secondaryButtonText}>Add Another</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push(`/reel/${mode.reel.id}`)}
-                style={[styles.primaryButton, styles.flexButton]}
-              >
-                <Text style={styles.primaryButtonText}>Open Card</Text>
-              </Pressable>
+              <View style={styles.actions}>
+                <PrimaryButton label="Add manually" onPress={handleSaveFallback} style={styles.flex} />
+                <SecondaryButton label="Cancel" onPress={reset} />
+              </View>
             </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        {mode.kind === 'idle' ? (
-          <View style={styles.samplesSection}>
-            <Text style={styles.sectionLabel}>Try a sample reel</Text>
-            <View style={styles.samplesList}>
-              {SAMPLE_DEMO_URLS.map((sample) => (
-                <Pressable
-                  key={sample.url}
+          {mode.kind === 'failed' ? (
+            <View style={[styles.block, styles.centered]}>
+              <EyeE size={64} motion="glance" />
+              <Text style={[styles.title, styles.textCenter]}>Something went sideways.</Text>
+              <Text style={[styles.body, styles.textCenter]}>{mode.message}</Text>
+              <View style={styles.actions}>
+                <PrimaryButton label="Try again" onPress={() => handleAnalyze(mode.url)} style={styles.flex} />
+                <SecondaryButton
+                  label="Add manually"
                   onPress={() => {
-                    setUrl(sample.url);
-                    handleAnalyze(sample.url);
+                    const platform = detectPlatform(mode.url) ?? 'instagram';
+                    setMode({ kind: 'needs_input', url: mode.url, platform });
                   }}
-                  style={({ pressed }) => [
-                    styles.sampleRow,
-                    pressed && styles.sampleRowPressed,
-                  ]}
-                  accessibilityRole="button"
-                >
-                  <View style={styles.sampleCopy}>
-                    <Text style={styles.sampleTitle}>{sample.label}</Text>
-                    <Text style={styles.sampleUrl} numberOfLines={1}>
-                      {sample.url}
-                    </Text>
-                  </View>
-                  <View style={styles.sampleBadge}>
-                    <Text style={styles.sampleBadgeText}>{sample.badge}</Text>
-                  </View>
-                </Pressable>
-              ))}
+                />
+              </View>
             </View>
-          </View>
-        ) : null}
-      </ScrollView>
+          ) : null}
+        </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -408,274 +324,174 @@ export default function AddReelScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.surface2,
   },
-  header: {
-    paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.md,
-    backgroundColor: tokens.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.border,
-  },
-  headerTitle: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-  },
-  headerSubtitle: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    marginTop: 2,
-  },
-  scrollContent: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-    gap: tokens.spacing.lg,
-  },
-  card: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  fieldLabel: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
-  },
-  platformBadge: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 2,
-    borderRadius: tokens.radius.pill,
-  },
-  platformBadgeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    height: 44,
-  },
-  input: {
+  sheet: {
     flex: 1,
-    ...tokens.typography.body,
-    color: tokens.colors.textPrimary,
-    paddingVertical: 0,
+    marginTop: 18,
+    backgroundColor: tokens.colors.surface1,
+    borderTopLeftRadius: tokens.radius.lg,
+    borderTopRightRadius: tokens.radius.lg,
+    borderTopWidth: 1,
+    borderColor: tokens.colors.hairline,
   },
-  errorText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.danger,
+  grabber: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: tokens.colors.hairline,
+    marginTop: 10,
   },
-  primaryButton: {
-    backgroundColor: tokens.colors.accent,
-    borderRadius: tokens.radius.md,
-    paddingVertical: 12,
-    paddingHorizontal: tokens.spacing.lg,
+  content: {
+    paddingHorizontal: tokens.screenMargin,
+    paddingTop: 22,
+    paddingBottom: tokens.layout.navClearance,
+  },
+  block: {
+    gap: 16,
+  },
+  centered: {
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  primaryButtonDisabled: {
-    opacity: 0.6,
+  fullWidth: {
+    alignSelf: 'stretch',
   },
-  buttonPressed: {
-    opacity: 0.85,
+  title: {
+    ...tokens.typography.section,
+    color: tokens.colors.ink,
   },
-  primaryButtonText: {
-    ...tokens.typography.heading,
-    fontSize: 14,
-    color: tokens.colors.textOnAccent,
+  textCenter: {
+    textAlign: 'center',
   },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-    borderRadius: tokens.radius.md,
-    paddingVertical: 12,
-    paddingHorizontal: tokens.spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
+  body: {
+    ...tokens.typography.small,
+    color: tokens.colors.muted,
   },
-  secondaryButtonText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
+  label: {
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.muted,
   },
-  actionRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.sm,
+  error: {
+    ...tokens.typography.helper,
+    color: tokens.colors.tomato,
+    marginLeft: 20,
   },
-  flexButton: {
-    flex: 1,
-  },
-  sectionHeading: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
-  },
-  stepsList: {
-    gap: tokens.spacing.md,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: tokens.spacing.md,
-  },
-  stepIconWrap: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  stepDot: {
-    width: 10,
-    height: 10,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1.5,
-    borderColor: tokens.colors.borderStrong,
-  },
-  stepCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  stepTitle: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textSecondary,
-  },
-  stepTitleActive: {
-    color: tokens.colors.textPrimary,
-  },
-  stepDetail: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  fallbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surfaceMuted,
-    padding: tokens.spacing.md,
-    borderRadius: tokens.radius.md,
-  },
-  fallbackBannerText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
-    flex: 1,
-  },
-  categoryPickerRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 6,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-  },
-  chipActive: {
-    backgroundColor: tokens.colors.accent,
-    borderColor: tokens.colors.accent,
-  },
-  chipText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
-  },
-  chipTextActive: {
-    color: tokens.colors.textOnAccent,
-  },
-  textField: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    ...tokens.typography.body,
-    color: tokens.colors.textPrimary,
-  },
-  textArea: {
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  successBlock: {
-    gap: tokens.spacing.md,
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.successBg,
-    borderRadius: tokens.radius.md,
-    padding: tokens.spacing.md,
-  },
-  successBannerText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.success,
-    flex: 1,
-  },
-  samplesSection: {
-    gap: tokens.spacing.sm,
-  },
-  sectionLabel: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  samplesList: {
-    gap: tokens.spacing.sm,
+  samples: {
+    marginTop: 12,
+    gap: 10,
   },
   sampleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.md,
-    backgroundColor: tokens.colors.surface,
+    gap: 12,
+    padding: 14,
+    borderRadius: tokens.radius.card,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    padding: tokens.spacing.md,
-  },
-  sampleRowPressed: {
-    backgroundColor: tokens.colors.surfaceMuted,
+    borderColor: tokens.colors.hairline,
+    backgroundColor: tokens.colors.surface1,
   },
   sampleCopy: {
     flex: 1,
     gap: 2,
   },
   sampleTitle: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.cardTitle,
+    color: tokens.colors.ink,
   },
   sampleUrl: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
   },
-  sampleBadge: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: tokens.radius.sm,
+  linkThumb: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.colors.surface2,
   },
-  sampleBadgeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
+  linkText: {
+    flex: 1,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
+  },
+  readingTitle: {
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
+  },
+  steps: {
+    alignSelf: 'stretch',
+    gap: 12,
+    paddingHorizontal: 24,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stepPending: {
+    opacity: 0.4,
+  },
+  stepCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1.4,
+    borderColor: tokens.colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCheckDone: {
+    backgroundColor: tokens.colors.ink,
+  },
+  stepLabel: {
+    ...tokens.typography.small,
+    color: tokens.colors.muted,
+  },
+  stepLabelActive: {
+    color: tokens.colors.ink,
+  },
+  readyHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  gotIt: {
+    transform: [{ rotate: '-6deg' }],
+  },
+  suggestRow: {
+    alignSelf: 'stretch',
+    gap: 8,
+  },
+  suggestChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  actions: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  flex: {
+    flex: 1,
+  },
+  field: {
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    backgroundColor: tokens.colors.surface1,
+    ...tokens.typography.body,
+    color: tokens.colors.ink,
+  },
+  textArea: {
+    minHeight: 88,
+    textAlignVertical: 'top',
   },
 });

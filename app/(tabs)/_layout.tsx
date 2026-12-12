@@ -1,53 +1,22 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { FloatingNav } from '@/components/FloatingNav';
 import { tokens } from '@/theme/tokens';
 
 export default function TabsLayout() {
   return (
     <Tabs
+      tabBar={(props) => <FloatingNav {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: tokens.colors.accent,
-        tabBarInactiveTintColor: tokens.colors.textMuted,
-        tabBarStyle: {
-          backgroundColor: tokens.colors.surface,
-          borderTopColor: tokens.colors.border,
-          height: tokens.layout.tabBarHeight,
-          paddingBottom: tokens.spacing.sm,
-          paddingTop: tokens.spacing.xs,
-        },
-        tabBarLabelStyle: {
-          ...tokens.typography.micro,
-        },
+        sceneStyle: { backgroundColor: tokens.colors.bg },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Vault',
-          tabBarIcon: ({ focused, size }) => (
-            <Ionicons
-              name="albums-outline"
-              size={size}
-              color={focused ? tokens.colors.accent : tokens.colors.textMuted}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="add"
-        options={{
-          title: 'Add Reel',
-          tabBarIcon: ({ focused, size }) => (
-            <Ionicons
-              name="add-circle-outline"
-              size={size}
-              color={focused ? tokens.colors.accent : tokens.colors.textMuted}
-            />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="map" options={{ title: 'Map' }} />
+      <Tabs.Screen name="add" options={{ title: 'Save' }} />
+      <Tabs.Screen name="library" options={{ title: 'Library' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }

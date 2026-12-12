@@ -27,7 +27,7 @@ export function OrianeDataPreview({
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionHeading}>Oriane Live Data</Text>
+        <Text style={styles.sectionHeading}>What Seer read</Text>
         <View style={styles.sourcePill}>
           <Text style={styles.sourcePillText}>
             {data.source === 'oriane_search' ? 'Indexed' : 'Live Acquired'}
@@ -130,12 +130,12 @@ export function OrianeDataPreview({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: tokens.colors.surface,
+    backgroundColor: tokens.colors.surface1,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.card,
+    padding: 18,
+    gap: 14,
   },
   headerRow: {
     flexDirection: 'row',
@@ -143,77 +143,74 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sectionHeading: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
   },
   sourcePill: {
-    backgroundColor: tokens.colors.successBg,
-    paddingHorizontal: tokens.spacing.sm,
+    backgroundColor: tokens.colors.butterTint,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: tokens.radius.pill,
   },
   sourcePillText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.success,
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
   },
   topRow: {
     flexDirection: 'row',
-    gap: tokens.spacing.md,
+    gap: 14,
     alignItems: 'center',
   },
   thumb: {
     width: 64,
     height: 84,
-    borderRadius: tokens.radius.sm,
-    backgroundColor: tokens.colors.surfaceMuted,
+    borderRadius: tokens.radius.thumb,
+    backgroundColor: tokens.colors.surface2,
   },
   thumbPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
   },
   thumbPlaceholderText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
   },
   creatorCol: {
     flex: 1,
     gap: 4,
   },
   creatorName: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.cardTitle,
+    fontSize: 15,
+    color: tokens.colors.ink,
   },
   creatorHandle: {
     ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    color: tokens.colors.muted,
   },
   metricsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
+    gap: 10,
     marginTop: 2,
   },
   metricText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
   },
   block: {
     gap: 4,
-    paddingTop: tokens.spacing.sm,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: tokens.colors.surfaceMuted,
+    borderTopColor: tokens.colors.hairline,
   },
   blockLabel: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.muted,
   },
   blockBody: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    ...tokens.typography.small,
+    color: tokens.colors.ink,
   },
   tagsWrap: {
     flexDirection: 'row',
@@ -221,14 +218,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tagChip: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    paddingHorizontal: tokens.spacing.sm,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.pill,
     maxWidth: '100%',
   },
   tagText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
   },
 });

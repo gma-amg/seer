@@ -1,93 +1,553 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CategoryBadge } from '@/components/CategoryBadge';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { StateView } from '@/components/StateView';
+import { CircleButton, PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
+import { EyeE } from '@/components/ui/EyeE';
+import { GlassPanel } from '@/components/ui/GlassPanel';
+import { Glow } from '@/components/ui/Glow';
+import { Icon } from '@/components/ui/Icon';
+import { LineArt } from '@/components/ui/LineArt';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
+import { COLLECTION_META, wellArt } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import {
+  CourseDetails,
+  ItineraryDetails,
+  PlaceDetails,
+  RecipeDetails,
+  ReelItem,
+} from '@/types/reel';
+import { formatAed, platformLabel } from '@/utils/format';
 
-const SCREEN_BY_CATEGORY = {
-  recipe: 'Screen 3: Recipe Detail (ingredients + UAE delivery prices)',
-  course: 'Screen 4: Course / Skills Detail (courses + links)',
-  place: 'Screen 5: Place / Restaurant / Hotel Detail (map + spend/booking)',
-  itinerary: 'Screen 6: Itinerary Detail (day-by-day stops + map)',
-} as const;
-
-export default function ReelDetailPlaceholderScreen() {
+export default function ReelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { getReelById } = useReelsStore();
   const reel = id ? getReelById(id) : undefined;
+  const [loved, setLoved] = useState(false);
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   if (!reel) {
     return (
-      <View style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
         <StateView
           variant="error"
-          title="Reel not found"
-          actionLabel="Back to Vault"
-          onAction={() => router.back()}
+          title="Not in your scrapbook yet."
+          description="This save may have been removed."
+          actionLabel="Back home"
+          onAction={() => router.replace('/')}
         />
-      </View>
+      </SafeAreaView>
     );
   }
 
+  const theme = tokens.colors.category[reel.category];
+  const { art, color } = wellArt(reel.category);
+
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-    >
-      <View style={styles.card}>
-        <CategoryBadge category={reel.category} />
-        <Text style={styles.title}>{reel.title}</Text>
-        <Text style={styles.meta}>
-          {reel.creatorHandle} · {reel.highlightMeta}
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={[styles.hero, { backgroundColor: theme.well }]}>
+          <LineArt name={art} color={color} width={260} height={195} strokeWidth={1.2} />
+          <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} style={styles.heroLeft} />
+          <CircleButton
+            icon="heart"
+            filled={loved}
+            iconColor={loved ? tokens.colors.tomato : undefined}
+            accessibilityLabel={loved ? 'Unfavourite' : 'Favourite'}
+            accessibilityState={{ selected: loved }}
+            onPress={() => setLoved((v) => !v)}
+            style={styles.heroRight}
+          />
+        </View>
+
+        <View style={styles.body}>
+          <Tag label={COLLECTION_META[reel.category].singular} category={reel.category} />
+          <Text style={styles.title} accessibilityRole="header">
+            {reel.title}
+          </Text>
+          <Text style={styles.byline}>
+            by {reel.creatorHandle} ·{' '}
+            <Text
+              style={styles.link}
+              accessibilityRole="link"
+              onPress={() => Linking.openURL(reel.sourceUrl)}
+            >
+              open original
+            </Text>
+          </Text>
+
+          <MetaChips reel={reel} />
+
+          {reel.orianeIndexed ? (
+            <View style={styles.seerRead}>
+              <EyeE size={18} catchlight={false} />
+              <Text style={styles.seerReadText}>Seer read this from {platformLabel(reel.platform)}</Text>
+            </View>
+          ) : null}
+
+          <Text style={styles.summary}>{reel.summary}</Text>
+
+          {reel.details.kind === 'recipe' ? <RecipeBody details={reel.details} /> : null}
+          {reel.details.kind === 'place' ? <PlaceBody details={reel.details} /> : null}
+          {reel.details.kind === 'course' ? <CourseBody details={reel.details} /> : null}
+          {reel.details.kind === 'itinerary' ? <ItineraryBody details={reel.details} /> : null}
+
+          {reel.orianeData ? (
+            <View style={styles.section}>
+              <OrianeDataPreview data={reel.orianeData} creatorHandle={reel.creatorHandle} />
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function MetaChips({ reel }: { reel: ReelItem }) {
+  const d = reel.details;
+  const chips: string[] = [];
+  if (d.kind === 'recipe') {
+    chips.push(`${d.prepMinutes} min prep`, `${d.ingredients.length} ingredients`);
+  } else if (d.kind === 'place') {
+    chips.push(d.area, d.city);
+    if (d.averageSpendAed) chips.push(`~${formatAed(d.averageSpendAed)} pp`);
+    if (d.nightlyRateAed) chips.push(`from ${formatAed(d.nightlyRateAed)}/night`);
+  } else if (d.kind === 'course') {
+    chips.push(d.topic, `${d.courses.length} courses`);
+  } else {
+    chips.push(
+      d.destination,
+      `${d.daysCount} ${d.daysCount === 1 ? 'day' : 'days'}`,
+      `${d.stops.length} stops`,
+      `~${formatAed(d.estimatedBudgetAed)}`,
+    );
+  }
+  return (
+    <View style={styles.chips}>
+      {chips.map((c) => (
+        <Tag key={c} label={c} size="md" />
+      ))}
+    </View>
+  );
+}
+
+function RecipeBody({ details }: { details: RecipeDetails }) {
+  const [servings, setServings] = useState(details.servings);
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const [added, setAdded] = useState(false);
+  const scale = details.servings > 0 ? servings / details.servings : 1;
+  const total = Math.round(details.estimatedTotalAed * scale * 100) / 100;
+
+  return (
+    <>
+      <View style={styles.servingsRow}>
+        <Text style={styles.servingsLabel}>
+          {servings} {servings === 1 ? 'serving' : 'servings'}
         </Text>
-        <Text style={styles.note}>
-          Next up for this category: {SCREEN_BY_CATEGORY[reel.category]}.
-        </Text>
+        <CircleButton
+          icon="minus"
+          accessibilityLabel="Fewer servings"
+          disabled={servings <= 1}
+          onPress={() => setServings((s) => Math.max(1, s - 1))}
+        />
+        <CircleButton
+          icon="plus"
+          accessibilityLabel="More servings"
+          onPress={() => setServings((s) => Math.min(12, s + 1))}
+        />
       </View>
 
-      {reel.orianeData ? (
-        <OrianeDataPreview
-          data={reel.orianeData}
-          creatorHandle={reel.creatorHandle}
-        />
+      {details.ingredients.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Ingredients" />
+          {details.ingredients.map((ing, idx) => {
+            const done = !!checked[idx];
+            const store = ing.deliveryLinks[0];
+            return (
+              <PressScale
+                key={`${ing.name}-${idx}`}
+                onPress={() => setChecked((c) => ({ ...c, [idx]: !c[idx] }))}
+                style={[styles.ingredientRow, idx > 0 && styles.hairlineTop]}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: done }}
+              >
+                <View style={[styles.checkbox, done && styles.checkboxDone]}>
+                  {done ? <Icon name="check" size={12} color={tokens.colors.white} strokeWidth={2} /> : null}
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.ingredientName, done && styles.struck]}>
+                    {ing.name} <Text style={styles.muted}>{ing.quantity}</Text>
+                  </Text>
+                  {store ? (
+                    <Text
+                      style={styles.caption}
+                      onPress={() => Linking.openURL(store.url)}
+                      accessibilityRole="link"
+                    >
+                      est. · {store.app}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={styles.price}>{formatAed(Math.round(ing.estimatedAed * scale * 100) / 100)}</Text>
+              </PressScale>
+            );
+          })}
+
+          <View style={styles.bagWrap}>
+            <Glow color={tokens.colors.tomato} size={90} opacity={0.55} style={{ left: 10, top: 10 }} />
+            <Glow color={tokens.colors.butter} size={80} opacity={0.7} style={{ left: 140, top: 40 }} />
+            <Glow color={tokens.colors.sage} size={70} opacity={0.5} style={{ right: 20, top: 0 }} />
+            <GlassPanel style={styles.bag}>
+              <Text style={styles.caption}>Your shopping bag</Text>
+              <Text style={styles.bagTotal}>est. {formatAed(total)}</Text>
+              <PrimaryButton
+                label={added ? 'Added to your list' : 'Add all to shopping list'}
+                icon={added ? 'check' : undefined}
+                onPress={() => {
+                  setAdded(true);
+                  setChecked(Object.fromEntries(details.ingredients.map((_, i) => [i, true])));
+                }}
+              />
+            </GlassPanel>
+          </View>
+        </View>
       ) : null}
-    </ScrollView>
+
+      {details.steps.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Steps" />
+          <View style={styles.steps}>
+            {details.steps.map((step, idx) => (
+              <View key={idx} style={styles.stepRow}>
+                <Text style={styles.stepNum}>{idx + 1}</Text>
+                <Text style={styles.stepText}>{step}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function PlaceBody({ details }: { details: PlaceDetails }) {
+  return (
+    <>
+      <View style={styles.section}>
+        <SecondaryButton
+          label="Open in Maps"
+          icon="navigate"
+          onPress={() => Linking.openURL(details.googleMapsUrl)}
+        />
+      </View>
+      {details.menuHighlights?.length ? (
+        <View style={styles.section}>
+          <SectionHeader title="What to order" />
+          {details.menuHighlights.map((m, idx) => (
+            <View key={m.item} style={[styles.listRow, idx > 0 && styles.hairlineTop]}>
+              <Text style={[styles.ingredientName, styles.flex]}>{m.item}</Text>
+              <Text style={styles.price}>{formatAed(m.priceAed)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {details.bookingLinks?.length ? (
+        <View style={styles.section}>
+          <SectionHeader title="Where to book" />
+          {details.bookingLinks.map((b, idx) => (
+            <PressScale
+              key={b.provider}
+              onPress={() => Linking.openURL(b.url)}
+              style={[styles.listRow, idx > 0 && styles.hairlineTop]}
+              accessibilityRole="link"
+            >
+              <View style={styles.flex}>
+                <Text style={styles.ingredientName}>{b.provider}</Text>
+                <Text style={styles.caption}>{b.availabilityNote}</Text>
+              </View>
+              <Text style={styles.price}>{formatAed(b.priceAed)}</Text>
+              <Icon name="external" size={16} color={tokens.colors.muted} />
+            </PressScale>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function CourseBody({ details }: { details: CourseDetails }) {
+  return (
+    <>
+      {details.keyTakeaways.length ? (
+        <View style={styles.section}>
+          <SectionHeader title="Worth remembering" />
+          <View style={styles.steps}>
+            {details.keyTakeaways.map((t, idx) => (
+              <View key={idx} style={styles.stepRow}>
+                <Text style={styles.stepNum}>{idx + 1}</Text>
+                <Text style={styles.stepText}>{t}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {details.courses.length ? (
+        <View style={styles.section}>
+          <SectionHeader title="Courses" />
+          {details.courses.map((c, idx) => (
+            <PressScale
+              key={c.title}
+              onPress={() => Linking.openURL(c.url)}
+              style={[styles.listRow, idx > 0 && styles.hairlineTop]}
+              accessibilityRole="link"
+            >
+              <View style={styles.flex}>
+                <Text style={styles.ingredientName}>{c.title}</Text>
+                <Text style={styles.caption}>
+                  {c.provider} · {c.duration} · {c.audience}
+                </Text>
+              </View>
+              <Text style={styles.price}>{c.costLabel}</Text>
+              <Icon name="external" size={16} color={tokens.colors.muted} />
+            </PressScale>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function ItineraryBody({ details }: { details: ItineraryDetails }) {
+  const days = Array.from(new Set(details.stops.map((s) => s.day))).sort((a, b) => a - b);
+  return (
+    <>
+      {days.map((day) => (
+        <View key={day} style={styles.section}>
+          <SectionHeader title={`Day ${day}`} />
+          {details.stops
+            .filter((s) => s.day === day)
+            .map((stop, idx, arr) => (
+              <View key={stop.id} style={styles.stopRow}>
+                <View style={styles.timeline}>
+                  <View style={styles.timelineDot} />
+                  {idx < arr.length - 1 ? <View style={styles.timelineLine} /> : null}
+                </View>
+                <View style={styles.stopBody}>
+                  <Text style={styles.caption}>{stop.timeSlot}</Text>
+                  <Text style={styles.ingredientName}>{stop.title}</Text>
+                  <Text style={styles.caption}>
+                    {stop.area} · {stop.note}
+                  </Text>
+                </View>
+                <Text style={styles.price}>{stop.estimatedAed > 0 ? formatAed(stop.estimatedAed) : 'Free'}</Text>
+              </View>
+            ))}
+        </View>
+      ))}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
+  safeArea: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.surface1,
   },
-  container: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-    gap: tokens.spacing.md,
+  content: {
+    paddingBottom: tokens.spacing.xxxl,
   },
-  card: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.sm,
+  hero: {
+    marginHorizontal: tokens.screenMargin,
+    marginTop: 8,
+    aspectRatio: 4 / 3,
+    borderRadius: tokens.radius.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  heroLeft: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+  },
+  heroRight: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+  },
+  body: {
+    paddingHorizontal: tokens.screenMargin,
+    paddingTop: 20,
+    gap: 12,
   },
   title: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.displayXL,
+    color: tokens.colors.ink,
   },
-  meta: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+  byline: {
+    ...tokens.typography.small,
+    color: tokens.colors.muted,
   },
-  note: {
+  link: {
+    color: tokens.colors.cobalt,
+    textDecorationLine: 'underline',
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  seerRead: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.butterTint,
+  },
+  seerReadText: {
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
+  },
+  summary: {
     ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-    marginTop: tokens.spacing.sm,
+    color: tokens.colors.ink,
+  },
+  section: {
+    marginTop: 24,
+  },
+  servingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  servingsLabel: {
+    flex: 1,
+    ...tokens.typography.smallMedium,
+    color: tokens.colors.ink,
+  },
+  ingredientRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 10,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 52,
+    paddingVertical: 10,
+  },
+  hairlineTop: {
+    borderTopWidth: 1,
+    borderTopColor: tokens.colors.hairline,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1.4,
+    borderColor: tokens.colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxDone: {
+    backgroundColor: tokens.colors.ink,
+  },
+  flex: {
+    flex: 1,
+  },
+  ingredientName: {
+    ...tokens.typography.body,
+    fontSize: 15,
+    lineHeight: 21,
+    color: tokens.colors.ink,
+  },
+  struck: {
+    textDecorationLine: 'line-through',
+    color: tokens.colors.muted,
+  },
+  muted: {
+    color: tokens.colors.muted,
+  },
+  caption: {
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
+  },
+  price: {
+    ...tokens.typography.smallMedium,
+    color: tokens.colors.ink,
+  },
+  bagWrap: {
+    marginTop: 20,
+  },
+  bag: {
+    padding: 20,
+    gap: 6,
+  },
+  bagTotal: {
+    ...tokens.typography.displayXL,
+    color: tokens.colors.ink,
+    marginBottom: 10,
+  },
+  steps: {
+    gap: 16,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    gap: 14,
+  },
+  stepNum: {
+    fontFamily: tokens.fonts.displayMedium,
+    fontSize: 20,
+    lineHeight: 24,
+    color: tokens.colors.tomato,
+    width: 20,
+  },
+  stepText: {
+    flex: 1,
+    ...tokens.typography.body,
+    color: tokens.colors.ink,
+  },
+  stopRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  timeline: {
+    width: 14,
+    alignItems: 'center',
+    paddingTop: 4,
+  },
+  timelineDot: {
+    width: 12,
+    height: 12,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1.5,
+    borderColor: tokens.colors.category.itinerary.ring,
+    backgroundColor: tokens.colors.white,
+  },
+  timelineLine: {
+    flex: 1,
+    width: 1,
+    backgroundColor: tokens.colors.hairline,
+    marginTop: 4,
+  },
+  stopBody: {
+    flex: 1,
+    gap: 2,
+    paddingBottom: 18,
   },
 });
