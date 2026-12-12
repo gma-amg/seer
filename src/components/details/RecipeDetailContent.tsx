@@ -145,22 +145,26 @@ export function RecipeDetailContent({
           <Text style={styles.bodyText}>{reel.summary}</Text>
         ) : null}
 
-        <View style={styles.statRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>~AED {details.estimatedTotalAed}</Text>
-            <Text style={styles.statLabel}>Est. Basket</Text>
+        {details.ingredients.length > 0 ? (
+          <View style={styles.statRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statValue}>
+                ~AED {details.estimatedTotalAed}
+              </Text>
+              <Text style={styles.statLabel}>Est. Basket</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statValue}>
+                {checkedCount}/{details.ingredients.length}
+              </Text>
+              <Text style={styles.statLabel}>Checked</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statValue}>AED {remainingAed}</Text>
+              <Text style={styles.statLabel}>Remaining</Text>
+            </View>
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>
-              {checkedCount}/{details.ingredients.length}
-            </Text>
-            <Text style={styles.statLabel}>Checked</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>AED {remainingAed}</Text>
-            <Text style={styles.statLabel}>Remaining</Text>
-          </View>
-        </View>
+        ) : null}
 
         <View style={styles.actionRow}>
           <Pressable
@@ -244,7 +248,13 @@ export function RecipeDetailContent({
           </View>
         ) : null}
 
-        {filteredIngredients.length === 0 ? (
+        {details.ingredients.length === 0 ? (
+          <Text style={styles.meta}>
+            No structured ingredients were extracted from this reel yet. Type
+            any ingredient above to search it across UAE delivery apps, or read
+            the caption/transcript below.
+          </Text>
+        ) : filteredIngredients.length === 0 ? (
           <Text style={styles.meta}>
             No recipe ingredients match “{trimmedQuery}”. Use the UAE app chips
             above to search it directly.
