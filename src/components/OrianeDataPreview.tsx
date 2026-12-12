@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { tokens } from '@/theme/tokens';
 import { OrianeMetadata } from '@/types/reel';
@@ -90,6 +90,111 @@ export function OrianeDataPreview({
           </View>
         </View>
       </View>
+
+      {data.googlePlace ? (
+        <View style={styles.googleCard}>
+          <View style={styles.googleHeader}>
+            <View style={styles.googleTitleRow}>
+              <Ionicons
+                name="location-outline"
+                size={15}
+                color={tokens.colors.accent}
+              />
+              <Text style={styles.googleHeading} numberOfLines={1}>
+                Google Maps · {data.googlePlace.name}
+              </Text>
+            </View>
+            {data.googlePlace.openNow != null ? (
+              <View
+                style={[
+                  styles.openPill,
+                  !data.googlePlace.openNow && styles.closedPill,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.openPillText,
+                    !data.googlePlace.openNow && styles.closedPillText,
+                  ]}
+                >
+                  {data.googlePlace.openNow ? 'Open now' : 'Closed'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.googleMetaRow}>
+            {data.googlePlace.rating != null ? (
+              <Text style={styles.googleRating}>
+                ★ {data.googlePlace.rating.toFixed(1)}
+                {data.googlePlace.userRatingCount != null
+                  ? ` (${formatCompact(data.googlePlace.userRatingCount)})`
+                  : ''}
+              </Text>
+            ) : null}
+            {data.googlePlace.priceLevel ? (
+              <Text style={styles.googleMetaText}>
+                {data.googlePlace.priceLevel}
+              </Text>
+            ) : null}
+            {data.googlePlace.primaryType ? (
+              <Text style={styles.googleMetaText}>
+                {data.googlePlace.primaryType}
+              </Text>
+            ) : null}
+          </View>
+
+          {data.googlePlace.formattedAddress ? (
+            <Text style={styles.blockBody}>
+              {data.googlePlace.formattedAddress}
+            </Text>
+          ) : null}
+
+          {data.googlePlace.editorialSummary ? (
+            <Text style={styles.blockBody}>
+              {data.googlePlace.editorialSummary}
+            </Text>
+          ) : null}
+
+          {data.googlePlace.phoneNumber ? (
+            <Text style={styles.blockBody}>
+              Phone: {data.googlePlace.phoneNumber}
+            </Text>
+          ) : null}
+
+          {data.googlePlace.topReview ? (
+            <Text style={styles.reviewSnippet} numberOfLines={3}>
+              “{data.googlePlace.topReview.text}” —{' '}
+              {data.googlePlace.topReview.author}
+            </Text>
+          ) : null}
+
+          <View style={styles.googleLinksRow}>
+            {data.googlePlace.googleMapsUrl ? (
+              <Pressable
+                style={styles.linkBtn}
+                onPress={() =>
+                  data.googlePlace?.googleMapsUrl &&
+                  Linking.openURL(data.googlePlace.googleMapsUrl)
+                }
+              >
+                <Text style={styles.linkBtnText}>Open in Google Maps</Text>
+              </Pressable>
+            ) : null}
+            {data.googlePlace.websiteUrl ? (
+              <Pressable
+                style={styles.linkBtn}
+                onPress={() =>
+                  data.googlePlace?.websiteUrl &&
+                  Linking.openURL(data.googlePlace.websiteUrl)
+                }
+              >
+                <Text style={styles.linkBtnText}>Website</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
 
       {extracted.promos.length > 0 ? (
         <View style={styles.promoBox}>
@@ -310,6 +415,85 @@ const styles = StyleSheet.create({
   metricText: {
     ...tokens.typography.micro,
     color: tokens.colors.textMuted,
+  },
+  googleCard: {
+    backgroundColor: tokens.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    borderRadius: tokens.radius.md,
+    padding: tokens.spacing.md,
+    gap: 6,
+  },
+  googleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  googleTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  googleHeading: {
+    ...tokens.typography.heading,
+    color: tokens.colors.textPrimary,
+    flexShrink: 1,
+  },
+  openPill: {
+    backgroundColor: tokens.colors.successBg,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: tokens.radius.pill,
+  },
+  closedPill: {
+    backgroundColor: tokens.colors.dangerBg,
+  },
+  openPillText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.success,
+  },
+  closedPillText: {
+    color: tokens.colors.danger,
+  },
+  googleMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+  },
+  googleRating: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textPrimary,
+    fontWeight: '600',
+  },
+  googleMetaText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textSecondary,
+  },
+  reviewSnippet: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textSecondary,
+    fontStyle: 'italic',
+  },
+  googleLinksRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  linkBtn: {
+    backgroundColor: tokens.colors.surface,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: tokens.radius.sm,
+  },
+  linkBtnText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
   },
   promoBox: {
     backgroundColor: tokens.colors.surfaceMuted,

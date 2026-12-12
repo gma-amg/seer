@@ -4,6 +4,7 @@ import {
   ExtractedInsights,
   ExtractedMenuItem,
   ExtractedPromo,
+  GooglePlaceData,
   OrianeMetadata,
   PlaceKind,
   ReelCategory,
@@ -199,6 +200,7 @@ interface OrianeApiPayload {
   locationCompleteAddress: string | null;
   latitude?: number;
   longitude?: number;
+  googlePlace?: GooglePlaceData | null;
 }
 
 function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
@@ -490,6 +492,7 @@ function buildReelFromOriane(
     locationCity: data.locationCity,
     locationCompleteAddress: data.locationCompleteAddress,
     extracted,
+    googlePlace: data.googlePlace ?? null,
   };
 
   if (category === 'recipe') {
@@ -584,9 +587,15 @@ function buildReelFromOriane(
     lower.includes('hotel') || lower.includes('resort') || lower.includes('stay')
       ? 'hotel'
       : 'restaurant';
-  const placeName = data.locationName || title;
+  const gp = data.googlePlace;
+  const placeName = gp?.name || data.locationName || title;
   const city = data.locationCity || 'Dubai';
-  const area = data.locationCompleteAddress || city;
+  const area = gp?.formattedAddress || data.locationCompleteAddress || city;
+  const placeLat = gp?.latitude ?? data.latitude;
+  const placeLng = gp?.longitude ?? data.longitude;
+  const mapsUrl =
+    gp?.googleMapsUrl ||
+    `https://maps.google.com/?q=${encodeURIComponent(`${placeName} ${city}`)}`;
 
   return {
     id,
@@ -598,7 +607,9 @@ function buildReelFromOriane(
     sourceUrl: url,
     savedAt,
     orianeIndexed: true,
-    highlightMeta: `Oriane Live · ${placeKind === 'hotel' ? 'Hotel' : 'Restaurant'}`,
+    highlightMeta: gp?.rating
+      ? `★ ${gp.rating.toFixed(1)} · ${gp.priceLevel || (placeKind === 'hotel' ? 'Hotel' : 'Place')}`
+      : `Oriane Live · ${placeKind === 'hotel' ? 'Hotel' : 'Restaurant'}`,
     orianeData,
     details: {
       kind: 'place',
@@ -606,11 +617,9 @@ function buildReelFromOriane(
       placeName,
       area,
       city,
-      latitude: data.latitude,
-      longitude: data.longitude,
-      googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(
-        `${placeName} ${city}`,
-      )}`,
+      latitude: placeLat,
+      longitude: placeLng,
+      googleMapsUrl: mapsUrl,
     },
   };
 }

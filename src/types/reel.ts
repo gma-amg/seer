@@ -108,6 +108,29 @@ export interface ExtractedInsights {
   taggedBrands: string[];
 }
 
+export interface GooglePlaceData {
+  placeId: string | null;
+  name: string;
+  formattedAddress: string | null;
+  latitude?: number;
+  longitude?: number;
+  rating: number | null;
+  userRatingCount: number | null;
+  priceLevel: string | null;
+  openNow: boolean | null;
+  weekdayHours: string[];
+  phoneNumber: string | null;
+  websiteUrl: string | null;
+  googleMapsUrl: string | null;
+  primaryType: string | null;
+  editorialSummary: string | null;
+  topReview: {
+    author: string;
+    rating: number | null;
+    text: string;
+  } | null;
+}
+
 export interface OrianeMetadata {
   orianeId: string | null;
   source: 'oriane_search' | 'oriane_acquire';
@@ -133,6 +156,7 @@ export interface OrianeMetadata {
   locationCity: string | null;
   locationCompleteAddress: string | null;
   extracted: ExtractedInsights;
+  googlePlace?: GooglePlaceData | null;
 }
 
 export interface ReelItem {
