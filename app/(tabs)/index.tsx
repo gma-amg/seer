@@ -50,7 +50,8 @@ export default function HomeScreen() {
   );
   const openReel = (reel: ReelItem) => router.push(`/reel/${reel.id}`);
   const openSave = () =>
-    router.push({ pathname: '/add', params: { url: url.trim() } });
+    // Expo Router decodes local params once more after query parsing.
+    router.push({ pathname: '/add', params: { url: encodeURIComponent(url.trim()) } });
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
