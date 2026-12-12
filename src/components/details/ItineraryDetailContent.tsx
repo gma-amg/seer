@@ -103,7 +103,9 @@ export function ItineraryDetailContent({
         <View style={styles.statRow}>
           <View style={styles.statBox}>
             <Text style={styles.statValue}>
-              ~AED {details.estimatedBudgetAed}
+              {details.estimatedBudgetAed > 0
+                ? `~AED ${details.estimatedBudgetAed}`
+                : 'TBD'}
             </Text>
             <Text style={styles.statLabel}>Est. Budget</Text>
           </View>
@@ -238,7 +240,9 @@ export function ItineraryDetailContent({
                     <Text style={styles.stopCost}>
                       {stop.estimatedAed > 0
                         ? `~AED ${stop.estimatedAed}`
-                        : 'Free'}
+                        : details.estimatedBudgetAed > 0
+                          ? 'Free'
+                          : 'TBD'}
                     </Text>
                   </Pressable>
 
