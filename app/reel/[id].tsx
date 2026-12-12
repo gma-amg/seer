@@ -41,7 +41,16 @@ function PlaceDetailContent({
   const gp = reel.orianeData?.googlePlace;
   const extracted = reel.orianeData?.extracted;
   const thumb = reel.orianeData?.thumbnailMediaUrl;
-  const mapsUrl = gp?.googleMapsUrl || details.googleMapsUrl;
+  const hasKnownLocation = Boolean(
+    gp?.googleMapsUrl ||
+      (details.latitude != null && details.longitude != null) ||
+      (details.placeName !== 'Saved Reel' &&
+        details.area !== 'Saved manually' &&
+        details.googleMapsUrl),
+  );
+  const mapsUrl = hasKnownLocation
+    ? gp?.googleMapsUrl || details.googleMapsUrl
+    : null;
 
   const menuRows: { name: string; price: string }[] =
     details.menuHighlights && details.menuHighlights.length > 0
@@ -125,17 +134,19 @@ function PlaceDetailContent({
         ) : null}
 
         <View style={styles.actionRow}>
-          <Pressable
-            style={styles.primaryBtn}
-            onPress={() => Linking.openURL(mapsUrl)}
-          >
-            <Ionicons
-              name="navigate-outline"
-              size={15}
-              color={tokens.colors.surface}
-            />
-            <Text style={styles.primaryBtnText}>Google Maps</Text>
-          </Pressable>
+          {mapsUrl ? (
+            <Pressable
+              style={styles.primaryBtn}
+              onPress={() => Linking.openURL(mapsUrl)}
+            >
+              <Ionicons
+                name="navigate-outline"
+                size={15}
+                color={tokens.colors.surface}
+              />
+              <Text style={styles.primaryBtnText}>Google Maps</Text>
+            </Pressable>
+          ) : null}
           {gp?.phoneNumber ? (
             <Pressable
               style={styles.secondaryBtn}
