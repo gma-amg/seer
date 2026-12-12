@@ -305,7 +305,7 @@ function PlaceDetailContent({
               ]}
               onPress={() => Linking.openURL(b.url)}
               accessibilityRole="button"
-              accessibilityLabel={`Book on ${b.provider}`}
+              accessibilityLabel={`Book on ${b.provider}, AED ${b.priceAed} per night, ${b.availabilityNote}`}
             >
               <View style={styles.bookingInfo}>
                 <Text style={styles.listLabel}>{b.provider}</Text>
