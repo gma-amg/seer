@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { tokens } from '@/theme/tokens';
 import { MapPin } from '@/utils/mapPins';
@@ -8,6 +16,13 @@ interface VaultMapProps {
   pins: MapPin[];
   height?: number;
   onOpenReel: (reelId: string) => void;
+}
+
+function formatCompact(n: number | null | undefined): string {
+  if (n == null) return '';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
 }
 
 function escapeJsonForScript(value: unknown): string {
@@ -187,7 +202,7 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
               color={tokens.colors.textMuted}
             />
             <Text style={styles.nativeFallbackText}>
-              {pins.length} saved pins in Dubai
+              {pins.length} saved pins
             </Text>
           </View>
         )}
@@ -206,35 +221,117 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
       </View>
 
       {selectedPin ? (
-        <Pressable
-          onPress={() => onOpenReel(selectedPin.reelId)}
-          style={({ pressed }) => [
-            styles.selectedBar,
-            pressed && styles.selectedBarPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${selectedPin.title}`}
-        >
-          <View style={styles.selectedInfo}>
-            <Text style={styles.selectedKind}>
-              {selectedPin.kindLabel} · {selectedPin.priceLabel}
-            </Text>
-            <Text style={styles.selectedTitle} numberOfLines={1}>
-              {selectedPin.title}
-            </Text>
-            <Text style={styles.selectedSubtitle} numberOfLines={1}>
-              {selectedPin.subtitle}
-            </Text>
+        <View style={styles.selectedCard}>
+          <View style={styles.selectedTopRow}>
+            {selectedPin.thumbnailUrl ? (
+              <Image
+                source={{ uri: selectedPin.thumbnailUrl }}
+                style={styles.selectedThumb}
+                resizeMode="cover"
+              />
+            ) : null}
+            <View style={styles.selectedInfo}>
+              <View style={styles.selectedBadgeRow}>
+                <Text style={styles.selectedKind} numberOfLines={1}>
+                  {selectedPin.kindLabel} · {selectedPin.priceLabel}
+                </Text>
+                {selectedPin.openNow != null ? (
+                  <View
+                    style={[
+                      styles.statusPill,
+                      !selectedPin.openNow && styles.statusPillClosed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusPillText,
+                        !selectedPin.openNow && styles.statusPillTextClosed,
+                      ]}
+                    >
+                      {selectedPin.openNow ? 'Open now' : 'Closed'}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <Text style={styles.selectedTitle} numberOfLines={1}>
+                {selectedPin.title}
+              </Text>
+
+              {selectedPin.rating != null ? (
+                <Text style={styles.selectedRating}>
+                  ★ {selectedPin.rating.toFixed(1)}
+                  {selectedPin.reviewCount != null
+                    ? ` (${formatCompact(selectedPin.reviewCount)} reviews)`
+                    : ''}{' '}
+                  · {selectedPin.creatorHandle}
+                </Text>
+              ) : (
+                <Text style={styles.selectedCreator} numberOfLines={1}>
+                  Saved from {selectedPin.creatorHandle}
+                </Text>
+              )}
+
+              <Text style={styles.selectedSubtitle} numberOfLines={2}>
+                {selectedPin.subtitle}
+              </Text>
+            </View>
           </View>
-          <View style={styles.openChip}>
-            <Text style={styles.openChipText}>Open</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color={tokens.colors.textPrimary}
-            />
+
+          {selectedPin.promoSummary ? (
+            <View style={styles.promoStrip}>
+              <Ionicons
+                name="pricetag-outline"
+                size={13}
+                color={tokens.colors.accent}
+              />
+              <Text style={styles.promoStripText} numberOfLines={1}>
+                {selectedPin.promoSummary}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.selectedActions}>
+            <Pressable
+              onPress={() => onOpenReel(selectedPin.reelId)}
+              style={({ pressed }) => [
+                styles.primaryActionBtn,
+                pressed && styles.actionBtnPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Open full details for ${selectedPin.title}`}
+            >
+              <Text style={styles.primaryActionText}>View Full Card</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color={tokens.colors.surface}
+              />
+            </Pressable>
+
+            {selectedPin.googleMapsUrl ? (
+              <Pressable
+                onPress={() =>
+                  selectedPin.googleMapsUrl &&
+                  Linking.openURL(selectedPin.googleMapsUrl)
+                }
+                style={({ pressed }) => [
+                  styles.secondaryActionBtn,
+                  pressed && styles.actionBtnPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${selectedPin.title} in Google Maps`}
+              >
+                <Ionicons
+                  name="navigate-outline"
+                  size={14}
+                  color={tokens.colors.textPrimary}
+                />
+                <Text style={styles.secondaryActionText}>Google Maps</Text>
+              </Pressable>
+            ) : null}
           </View>
-        </Pressable>
+        </View>
       ) : null}
     </View>
   );
@@ -291,47 +388,124 @@ const styles = StyleSheet.create({
     color: tokens.colors.textMuted,
     marginLeft: 'auto',
   },
-  selectedBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.md,
+  selectedCard: {
     padding: tokens.spacing.md,
+    gap: tokens.spacing.sm,
     borderTopWidth: 1,
     borderTopColor: tokens.colors.border,
     backgroundColor: tokens.colors.surface,
   },
-  selectedBarPressed: {
+  selectedTopRow: {
+    flexDirection: 'row',
+    gap: tokens.spacing.md,
+    alignItems: 'flex-start',
+  },
+  selectedThumb: {
+    width: 56,
+    height: 72,
+    borderRadius: tokens.radius.sm,
     backgroundColor: tokens.colors.surfaceMuted,
   },
   selectedInfo: {
     flex: 1,
-    gap: 2,
+    gap: 3,
+  },
+  selectedBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   selectedKind: {
     ...tokens.typography.micro,
     color: tokens.colors.textSecondary,
+    flexShrink: 1,
+  },
+  statusPill: {
+    backgroundColor: tokens.colors.successBg,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: tokens.radius.pill,
+  },
+  statusPillClosed: {
+    backgroundColor: tokens.colors.dangerBg,
+  },
+  statusPillText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.success,
+  },
+  statusPillTextClosed: {
+    color: tokens.colors.danger,
   },
   selectedTitle: {
     ...tokens.typography.heading,
     color: tokens.colors.textPrimary,
   },
-  selectedSubtitle: {
-    ...tokens.typography.caption,
+  selectedRating: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
+    fontWeight: '600',
+  },
+  selectedCreator: {
+    ...tokens.typography.micro,
     color: tokens.colors.textMuted,
   },
-  openChip: {
+  selectedSubtitle: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textSecondary,
+  },
+  promoStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 6,
+    backgroundColor: tokens.colors.surfaceMuted,
     paddingHorizontal: tokens.spacing.sm,
     paddingVertical: 6,
     borderRadius: tokens.radius.sm,
+  },
+  promoStripText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
+    flex: 1,
+  },
+  selectedActions: {
+    flexDirection: 'row',
+    gap: tokens.spacing.sm,
+    marginTop: 2,
+  },
+  primaryActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: tokens.colors.accent,
+    paddingVertical: 9,
+    borderRadius: tokens.radius.sm,
+  },
+  primaryActionText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.surface,
+    fontWeight: '600',
+  },
+  secondaryActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: tokens.colors.surface,
     borderWidth: 1,
     borderColor: tokens.colors.borderStrong,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: 9,
+    borderRadius: tokens.radius.sm,
   },
-  openChipText: {
+  secondaryActionText: {
     ...tokens.typography.caption,
     color: tokens.colors.textPrimary,
+    fontWeight: '500',
+  },
+  actionBtnPressed: {
+    opacity: 0.78,
   },
 });

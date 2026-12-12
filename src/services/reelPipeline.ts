@@ -1,6 +1,10 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import {
+  ExtractedInsights,
+  ExtractedMenuItem,
+  ExtractedPromo,
+  GooglePlaceData,
   OrianeMetadata,
   PlaceKind,
   ReelCategory,
@@ -175,7 +179,10 @@ interface OrianeApiPayload {
   platformType: string | null;
   profileHandle: string;
   profileDisplayName: string | null;
+  profilePictureUrl: string | null;
+  profileVerified: boolean;
   profileFollowersCount: number | null;
+  durationSeconds: number | null;
   title: string | null;
   caption: string | null;
   thumbnailMediaUrl: string | null;
@@ -184,6 +191,7 @@ interface OrianeApiPayload {
   likesCount: number | null;
   commentsCount: number | null;
   hashtags: string[];
+  mentions: string[];
   transcript: string | null;
   onScreenText: string[];
   visualTags: string[];
@@ -192,6 +200,7 @@ interface OrianeApiPayload {
   locationCompleteAddress: string | null;
   latitude?: number;
   longitude?: number;
+  googlePlace?: GooglePlaceData | null;
 }
 
 function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
@@ -319,6 +328,132 @@ function buildSummaryFromOriane(data: OrianeApiPayload): string {
   return raw.length > 150 ? `${raw.slice(0, 147)}...` : raw;
 }
 
+function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
+  const rawText = [
+    data.caption ?? '',
+    data.transcript ?? '',
+    ...data.onScreenText,
+  ].join('\n');
+
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  // 1. Promos, discounts & coupon codes
+  const promos: ExtractedPromo[] = [];
+  const seenPromos = new Set<string>();
+  const promoPattern =
+    /(\b\d{1,3}%\s*off\b|\bpromo(?:tion)?\b|\bcoupon\b|\bvoucher\b|\bdiscount\b|\b1[\s-]*for[\s-]*1\b|\bbogo\b|\bfree\b.*\b(?:delivery|drink|dessert|entry|trial)\b|\buse\s+code\b)/i;
+  const codePattern =
+    /(?:use\s+code|promo\s*code|coupon\s*code|code\s*[:\-])\s*["'`]?([A-Z0-9_-]{3,20})["'`]?/i;
+  const windowPattern =
+    /\b(?:from\s+\d{1,2}\s*(?:to|-|–)\s*\d{1,2}\s+[A-Za-z]{3,9}|\d{1,2}\s+[A-Za-z]{3,9}\s*(?:to|-|–)\s*\d{1,2}\s+[A-Za-z]{3,9}|until\s+[A-Za-z0-9\s]{3,20}|valid\s+(?:until|till|through)\s+[A-Za-z0-9\s]{3,20})\b/i;
+
+  for (const line of lines) {
+    if (!promoPattern.test(line)) continue;
+    const cleaned = line
+      .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s•\-–—]+/gu, '')
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/gu, '')
+      .trim();
+    if (!cleaned || cleaned.length < 6) continue;
+    const key = cleaned.toLowerCase();
+    if (seenPromos.has(key)) continue;
+    seenPromos.add(key);
+
+    const codeMatch = cleaned.match(codePattern);
+    const windowMatch = cleaned.match(windowPattern);
+    promos.push({
+      summary: cleaned,
+      code: codeMatch ? codeMatch[1].toUpperCase() : undefined,
+      validWindow: windowMatch ? windowMatch[0].trim() : undefined,
+    });
+    if (promos.length >= 3) break;
+  }
+
+  // 2. Menu items & dish prices (e.g. "Guizhou Sour Soup Fish – $39.90", "Mandi - AED 45")
+  const menuItems: ExtractedMenuItem[] = [];
+  const priceLinePattern =
+    /^(.{2,60}?)\s*[–—\-:|]\s*((?:AED|USD|SGD|EUR|GBP|SAR|QAR|DHS?|\$|£|€)\s?\d+(?:[.,]\d{1,2})?(?:\s*(?:AED|SGD|USD|DHS?))?)$/i;
+  for (const line of lines) {
+    const cleaned = line
+      .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s•*]+/gu, '')
+      .trim();
+    const match = cleaned.match(priceLinePattern);
+    if (!match) continue;
+    const name = match[1].trim();
+    const priceLabel = match[2].trim();
+    if (name.length >= 2 && !name.startsWith('#')) {
+      menuItems.push({ name, priceLabel });
+    }
+    if (menuItems.length >= 10) break;
+  }
+
+  // 3. Opening hours
+  const openingHours: string[] = [];
+  const hoursPattern =
+    /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\s*(?:–|—|-|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i;
+  for (const line of lines) {
+    if (hoursPattern.test(line)) {
+      const cleaned = line
+        .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/gu, '')
+        .trim();
+      if (cleaned) openingHours.push(cleaned);
+      if (openingHours.length >= 2) break;
+    }
+  }
+
+  // 4. Transit (MRT / Metro / Station)
+  let transit: string | undefined;
+  for (const line of lines) {
+    if (/\b(?:mrt|metro|station|tram|bus\s+stop)\b/i.test(line)) {
+      transit = line
+        .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/gu, '')
+        .trim();
+      break;
+    }
+  }
+
+  // 5. Exact address (line with 📍 + street/unit/number/comma)
+  let exactAddress: string | undefined;
+  const addressCue =
+    /\b(?:street|st|road|rd|ave|avenue|blvd|boulevard|mall|tower|plaza|lane|drive|way|singapore|dubai|abu\s+dhabi)\b/i;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.includes('📍')) {
+      const cleaned = line.replace(/📍/g, '').trim();
+      const next = lines[i + 1];
+      if (next && /\d/.test(next) && addressCue.test(next)) {
+        exactAddress = `${cleaned} · ${next.trim()}`;
+      } else if (
+        cleaned &&
+        ((/\d/.test(cleaned) && addressCue.test(cleaned)) || cleaned.includes(','))
+      ) {
+        exactAddress = cleaned;
+      }
+      break;
+    }
+  }
+
+  // 6. Tagged brands / mentioned accounts
+  const taggedSet = new Set<string>();
+  for (const handle of [...(data.mentions ?? []), ...(data.visualTags ?? [])]) {
+    const clean = handle.trim();
+    if (clean.startsWith('@') && clean.toLowerCase() !== data.profileHandle.toLowerCase()) {
+      taggedSet.add(clean);
+    }
+  }
+
+  return {
+    promos,
+    menuItems,
+    openingHours,
+    transit,
+    exactAddress,
+    taggedBrands: Array.from(taggedSet).slice(0, 6),
+  };
+}
+
 function buildReelFromOriane(
   data: OrianeApiPayload,
   url: string,
@@ -329,13 +464,18 @@ function buildReelFromOriane(
   const id = `reel-oriane-${Date.now()}`;
   const savedAt = new Date().toISOString();
 
+  const extracted = extractInsightsFromOriane(data);
+
   const orianeData: OrianeMetadata = {
     orianeId: data.orianeId,
     source: data.source,
     platformId: data.platformId,
     platformType: data.platformType,
     profileDisplayName: data.profileDisplayName,
+    profilePictureUrl: data.profilePictureUrl ?? null,
+    profileVerified: Boolean(data.profileVerified),
     profileFollowersCount: data.profileFollowersCount,
+    durationSeconds: data.durationSeconds ?? null,
     caption: data.caption,
     thumbnailMediaUrl: data.thumbnailMediaUrl,
     publishedAt: data.publishedAt,
@@ -343,12 +483,15 @@ function buildReelFromOriane(
     likesCount: data.likesCount,
     commentsCount: data.commentsCount,
     hashtags: data.hashtags,
+    mentions: data.mentions ?? [],
     transcript: data.transcript,
     onScreenText: data.onScreenText,
     visualTags: data.visualTags,
     locationName: data.locationName,
     locationCity: data.locationCity,
     locationCompleteAddress: data.locationCompleteAddress,
+    extracted,
+    googlePlace: data.googlePlace ?? null,
   };
 
   if (category === 'recipe') {
@@ -443,9 +586,15 @@ function buildReelFromOriane(
     lower.includes('hotel') || lower.includes('resort') || lower.includes('stay')
       ? 'hotel'
       : 'restaurant';
-  const placeName = data.locationName || title;
+  const gp = data.googlePlace;
+  const placeName = gp?.name || data.locationName || title;
   const city = data.locationCity || 'Dubai';
-  const area = data.locationCompleteAddress || city;
+  const area = gp?.formattedAddress || data.locationCompleteAddress || city;
+  const placeLat = gp?.latitude ?? data.latitude;
+  const placeLng = gp?.longitude ?? data.longitude;
+  const mapsUrl =
+    gp?.googleMapsUrl ||
+    `https://maps.google.com/?q=${encodeURIComponent(`${placeName} ${city}`)}`;
 
   return {
     id,
@@ -457,7 +606,9 @@ function buildReelFromOriane(
     sourceUrl: url,
     savedAt,
     orianeIndexed: true,
-    highlightMeta: `Oriane Live · ${placeKind === 'hotel' ? 'Hotel' : 'Restaurant'}`,
+    highlightMeta: gp?.rating
+      ? `★ ${gp.rating.toFixed(1)} · ${gp.priceLevel || (placeKind === 'hotel' ? 'Hotel' : 'Place')}`
+      : `Oriane Live · ${placeKind === 'hotel' ? 'Hotel' : 'Restaurant'}`,
     orianeData,
     details: {
       kind: 'place',
@@ -465,11 +616,9 @@ function buildReelFromOriane(
       placeName,
       area,
       city,
-      latitude: data.latitude,
-      longitude: data.longitude,
-      googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(
-        `${placeName} ${city}`,
-      )}`,
+      latitude: placeLat,
+      longitude: placeLng,
+      googleMapsUrl: mapsUrl,
     },
   };
 }

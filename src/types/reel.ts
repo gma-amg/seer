@@ -88,13 +88,59 @@ export type ReelDetails =
   | PlaceDetails
   | ItineraryDetails;
 
+export interface ExtractedPromo {
+  summary: string;
+  code?: string;
+  validWindow?: string;
+}
+
+export interface ExtractedMenuItem {
+  name: string;
+  priceLabel: string;
+}
+
+export interface ExtractedInsights {
+  promos: ExtractedPromo[];
+  menuItems: ExtractedMenuItem[];
+  openingHours: string[];
+  transit?: string;
+  exactAddress?: string;
+  taggedBrands: string[];
+}
+
+export interface GooglePlaceData {
+  placeId: string | null;
+  name: string;
+  formattedAddress: string | null;
+  latitude?: number;
+  longitude?: number;
+  rating: number | null;
+  userRatingCount: number | null;
+  priceLevel: string | null;
+  openNow: boolean | null;
+  weekdayHours: string[];
+  phoneNumber: string | null;
+  websiteUrl: string | null;
+  googleMapsUrl: string | null;
+  primaryType: string | null;
+  editorialSummary: string | null;
+  topReview: {
+    author: string;
+    rating: number | null;
+    text: string;
+  } | null;
+}
+
 export interface OrianeMetadata {
   orianeId: string | null;
   source: 'oriane_search' | 'oriane_acquire';
   platformId: string;
   platformType: string | null;
   profileDisplayName: string | null;
+  profilePictureUrl: string | null;
+  profileVerified: boolean;
   profileFollowersCount: number | null;
+  durationSeconds: number | null;
   caption: string | null;
   thumbnailMediaUrl: string | null;
   publishedAt: string | null;
@@ -102,12 +148,15 @@ export interface OrianeMetadata {
   likesCount: number | null;
   commentsCount: number | null;
   hashtags: string[];
+  mentions: string[];
   transcript: string | null;
   onScreenText: string[];
   visualTags: string[];
   locationName: string | null;
   locationCity: string | null;
   locationCompleteAddress: string | null;
+  extracted: ExtractedInsights;
+  googlePlace?: GooglePlaceData | null;
 }
 
 export interface ReelItem {
