@@ -8,6 +8,7 @@ import { RisoTile } from '@/components/ui/Riso';
 import { SPRING_EASE, useReduceMotion } from '@/components/ui/Motion';
 import { LineIcon } from '@/components/flow/FlowParts';
 import { previewLink, SAMPLE_LINKS, SaveKind } from '@/services/mockSave';
+import { detectPlatform } from '@/services/reelPipeline';
 import { tokens } from '@/theme/tokens';
 
 const NATIVE = Platform.OS !== 'web';
@@ -59,11 +60,12 @@ export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveShee
     const isSampleMock =
       preview.url === SAMPLE_LINKS.recipe.url ||
       preview.url === SAMPLE_LINKS.trip.url;
-    if (isSampleMock) {
+    const supportedReelPlatform = detectPlatform(preview.url);
+    if (isSampleMock || !supportedReelPlatform) {
       router.push({ pathname: '/reading', params: { kind: preview.kind, url: preview.url } });
       return;
     }
-    router.push({ pathname: '/analyze', params: { url: preview.url } });
+    router.push({ pathname: '/analyze', params: { url: preview.url, platform: supportedReelPlatform } });
   };
 
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [620, 0] });
