@@ -1,0 +1,337 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { tokens } from '@/theme/tokens';
+import { MapPin } from '@/utils/mapPins';
+
+interface VaultMapProps {
+  pins: MapPin[];
+  height?: number;
+  onOpenReel: (reelId: string) => void;
+}
+
+function escapeJsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
+  const safePins = escapeJsonForScript(
+    pins.map((p) => ({
+      id: p.id,
+      title: p.title,
+      kindLabel: p.kindLabel,
+      priceLabel: p.priceLabel,
+      category: p.category,
+      lat: p.latitude,
+      lng: p.longitude,
+    })),
+  );
+  const safeSelected = escapeJsonForScript(selectedId);
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F4F6; }
+    .seer-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font: 700 11px/1 system-ui, -apple-system, sans-serif;
+      transition: transform 0.12s ease;
+    }
+    .seer-pin.place { background: #065F46; }
+    .seer-pin.itinerary { background: #5B21B6; }
+    .seer-pin.selected {
+      transform: scale(1.22);
+      border-color: #111827;
+      z-index: 999;
+    }
+    .leaflet-control-attribution { font-size: 9px !important; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const pins = ${safePins};
+    let selectedId = ${safeSelected};
+    const map = L.map('map', { zoomControl: true, attributionControl: true });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    }).addTo(map);
+
+    const markers = {};
+
+    function makeIcon(pin, isSelected) {
+      const letter = pin.category === 'place' ? 'P' : 'I';
+      return L.divIcon({
+        className: '',
+        html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + letter + '</div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+    }
+
+    function selectPin(id) {
+      selectedId = id;
+      pins.forEach(function(p) {
+        if (markers[p.id]) {
+          markers[p.id].setIcon(makeIcon(p, p.id === selectedId));
+        }
+      });
+      window.parent.postMessage({ type: 'seer-pin-select', pinId: id }, '*');
+    }
+
+    if (pins.length > 0) {
+      const bounds = [];
+      pins.forEach(function(pin) {
+        const m = L.marker([pin.lat, pin.lng], { icon: makeIcon(pin, pin.id === selectedId) }).addTo(map);
+        m.on('click', function() { selectPin(pin.id); });
+        markers[pin.id] = m;
+        bounds.push([pin.lat, pin.lng]);
+      });
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+    } else {
+      map.setView([25.2048, 55.2708], 11);
+    }
+  </script>
+</body>
+</html>`;
+}
+
+export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(
+    pins[0]?.id ?? null,
+  );
+  const selectedIdRef = useRef<string | null>(selectedPinId);
+  selectedIdRef.current = selectedPinId;
+
+  useEffect(() => {
+    if (pins.length === 0) {
+      setSelectedPinId(null);
+      return;
+    }
+    if (!pins.some((p) => p.id === selectedPinId)) {
+      setSelectedPinId(pins[0].id);
+    }
+  }, [pins, selectedPinId]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const handleMessage = (event: MessageEvent) => {
+      if (
+        event.data &&
+        typeof event.data === 'object' &&
+        event.data.type === 'seer-pin-select' &&
+        typeof event.data.pinId === 'string'
+      ) {
+        setSelectedPinId(event.data.pinId);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  const selectedPin = useMemo(
+    () => pins.find((p) => p.id === selectedPinId) ?? pins[0] ?? null,
+    [pins, selectedPinId],
+  );
+
+  // Build HTML once per pin list change, preserving the currently selected pin if still present
+  const mapHtml = useMemo(() => {
+    const preservedId =
+      selectedIdRef.current && pins.some((p) => p.id === selectedIdRef.current)
+        ? selectedIdRef.current
+        : (pins[0]?.id ?? null);
+    return buildLeafletHtml(pins, preservedId);
+  }, [pins]);
+
+  return (
+    <View style={styles.wrapper}>
+      <View style={[styles.mapBox, { height }]}>
+        {Platform.OS === 'web' ? (
+          React.createElement('iframe', {
+            title: 'Saved Places Map',
+            srcDoc: mapHtml,
+            sandbox: 'allow-scripts',
+            style: {
+              width: '100%',
+              height: '100%',
+              border: 'none',
+              display: 'block',
+            },
+          })
+        ) : (
+          <View style={styles.nativeFallback}>
+            <Ionicons
+              name="map-outline"
+              size={22}
+              color={tokens.colors.textMuted}
+            />
+            <Text style={styles.nativeFallbackText}>
+              {pins.length} saved pins in Dubai
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.legendRow}>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: '#065F46' }]} />
+          <Text style={styles.legendText}>Places</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: '#5B21B6' }]} />
+          <Text style={styles.legendText}>Itinerary stops</Text>
+        </View>
+        <Text style={styles.legendCount}>{pins.length} pins</Text>
+      </View>
+
+      {selectedPin ? (
+        <Pressable
+          onPress={() => onOpenReel(selectedPin.reelId)}
+          style={({ pressed }) => [
+            styles.selectedBar,
+            pressed && styles.selectedBarPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${selectedPin.title}`}
+        >
+          <View style={styles.selectedInfo}>
+            <Text style={styles.selectedKind}>
+              {selectedPin.kindLabel} · {selectedPin.priceLabel}
+            </Text>
+            <Text style={styles.selectedTitle} numberOfLines={1}>
+              {selectedPin.title}
+            </Text>
+            <Text style={styles.selectedSubtitle} numberOfLines={1}>
+              {selectedPin.subtitle}
+            </Text>
+          </View>
+          <View style={styles.openChip}>
+            <Text style={styles.openChipText}>Open</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={14}
+              color={tokens.colors.textPrimary}
+            />
+          </View>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: {
+    backgroundColor: tokens.colors.surface,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+    borderRadius: tokens.radius.lg,
+    overflow: 'hidden',
+  },
+  mapBox: {
+    width: '100%',
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  nativeFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacing.xs,
+  },
+  nativeFallbackText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textSecondary,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: tokens.colors.border,
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: tokens.radius.pill,
+  },
+  legendText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textSecondary,
+  },
+  legendCount: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textMuted,
+    marginLeft: 'auto',
+  },
+  selectedBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.md,
+    padding: tokens.spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: tokens.colors.border,
+    backgroundColor: tokens.colors.surface,
+  },
+  selectedBarPressed: {
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  selectedInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  selectedKind: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textSecondary,
+  },
+  selectedTitle: {
+    ...tokens.typography.heading,
+    color: tokens.colors.textPrimary,
+  },
+  selectedSubtitle: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textMuted,
+  },
+  openChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: 6,
+    borderRadius: tokens.radius.sm,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+  },
+  openChipText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textPrimary,
+  },
+});

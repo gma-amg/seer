@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Seer",
+    "slug": "seer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "seer",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
