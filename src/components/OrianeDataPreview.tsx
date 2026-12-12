@@ -1,39 +1,32 @@
 import React from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { SecondaryButton } from '@/components/ui/Buttons';
+import { Icon } from '@/components/ui/Icon';
+import { OpenStatus } from '@/components/ui/OpenStatus';
 import { tokens } from '@/theme/tokens';
 import { OrianeMetadata } from '@/types/reel';
+import { formatCompact } from '@/utils/format';
 
 interface OrianeDataPreviewProps {
   data: OrianeMetadata;
   creatorHandle: string;
 }
 
-function formatCompact(n: number | null): string {
-  if (n == null) return '—';
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
-
 /**
- * Displays the real structured fields returned by Oriane plus extracted
- * promos/coupons, menu items & prices, opening hours, transit, and tagged
- * brand handles so the designer can see every attribute available.
+ * Everything Seer pulled out of the reel: Oriane fields plus extracted
+ * promos, menu prices, hours, transit, tagged brands and Google Places data.
  */
-export function OrianeDataPreview({
-  data,
-  creatorHandle,
-}: OrianeDataPreviewProps) {
+export function OrianeDataPreview({ data, creatorHandle }: OrianeDataPreviewProps) {
   const { extracted } = data;
+  const gp = data.googlePlace;
 
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionHeading}>Oriane Live Data</Text>
+        <Text style={styles.sectionHeading}>What Seer read</Text>
         <View style={styles.sourcePill}>
           <Text style={styles.sourcePillText}>
-            {data.source === 'oriane_search' ? 'Indexed' : 'Live Acquired'}
+            {data.source === 'oriane_search' ? 'Indexed' : 'Live acquired'}
             {data.durationSeconds != null ? ` · ${data.durationSeconds}s` : ''}
           </Text>
         </View>
@@ -41,35 +34,21 @@ export function OrianeDataPreview({
 
       <View style={styles.topRow}>
         {data.thumbnailMediaUrl ? (
-          <Image
-            source={{ uri: data.thumbnailMediaUrl }}
-            style={styles.thumb}
-            resizeMode="cover"
-          />
+          <Image source={{ uri: data.thumbnailMediaUrl }} style={styles.thumb} resizeMode="cover" />
         ) : (
           <View style={[styles.thumb, styles.thumbPlaceholder]}>
-            <Text style={styles.thumbPlaceholderText}>No thumb</Text>
+            <Icon name="play" size={22} color={tokens.colors.muted} />
           </View>
         )}
         <View style={styles.creatorCol}>
           <View style={styles.creatorNameRow}>
             {data.profilePictureUrl ? (
-              <Image
-                source={{ uri: data.profilePictureUrl }}
-                style={styles.avatar}
-                resizeMode="cover"
-              />
+              <Image source={{ uri: data.profilePictureUrl }} style={styles.avatar} resizeMode="cover" />
             ) : null}
             <Text style={styles.creatorName} numberOfLines={1}>
               {data.profileDisplayName || creatorHandle}
             </Text>
-            {data.profileVerified ? (
-              <Ionicons
-                name="checkmark-circle"
-                size={14}
-                color={tokens.colors.accent}
-              />
-            ) : null}
+            {data.profileVerified ? <Icon name="verified" size={14} color={tokens.colors.cobalt} /> : null}
           </View>
           <Text style={styles.creatorHandle} numberOfLines={1}>
             {creatorHandle}
@@ -78,147 +57,80 @@ export function OrianeDataPreview({
               : ''}
           </Text>
           <View style={styles.metricsRow}>
-            <Text style={styles.metricText}>
-              Views: {formatCompact(data.viewsCount)}
-            </Text>
-            <Text style={styles.metricText}>
-              Likes: {formatCompact(data.likesCount)}
-            </Text>
-            <Text style={styles.metricText}>
-              Comments: {formatCompact(data.commentsCount)}
-            </Text>
+            <Text style={styles.metricText}>{formatCompact(data.viewsCount)} views</Text>
+            <Text style={styles.metricText}>{formatCompact(data.likesCount)} likes</Text>
+            <Text style={styles.metricText}>{formatCompact(data.commentsCount)} comments</Text>
           </View>
         </View>
       </View>
 
-      {data.googlePlace ? (
-        <View style={styles.googleCard}>
-          <View style={styles.googleHeader}>
-            <View style={styles.googleTitleRow}>
-              <Ionicons
-                name="location-outline"
-                size={15}
-                color={tokens.colors.accent}
+      {gp ? (
+        <View style={styles.subCard}>
+          <View style={styles.subHeader}>
+            <Icon name="pin" size={15} color={tokens.colors.cobalt} />
+            <Text style={styles.subHeading} numberOfLines={1}>
+              Google Maps · {gp.name}
+            </Text>
+            {gp.openNow != null ? <OpenStatus open={gp.openNow} /> : null}
+          </View>
+          <View style={styles.metaRow}>
+            {gp.rating != null ? (
+              <Text style={styles.rating}>
+                ★ {gp.rating.toFixed(1)}
+                {gp.userRatingCount != null ? ` (${formatCompact(gp.userRatingCount)})` : ''}
+              </Text>
+            ) : null}
+            {gp.priceLevel ? <Text style={styles.metricText}>{gp.priceLevel}</Text> : null}
+            {gp.primaryType ? <Text style={styles.metricText}>{gp.primaryType}</Text> : null}
+          </View>
+          {gp.formattedAddress ? <Text style={styles.blockBody}>{gp.formattedAddress}</Text> : null}
+          {gp.editorialSummary ? <Text style={styles.blockBody}>{gp.editorialSummary}</Text> : null}
+          {gp.phoneNumber ? <Text style={styles.blockBody}>Phone: {gp.phoneNumber}</Text> : null}
+          {gp.topReview ? (
+            <Text style={styles.review} numberOfLines={3}>
+              “{gp.topReview.text}” — {gp.topReview.author}
+            </Text>
+          ) : null}
+          <View style={styles.linksRow}>
+            {gp.googleMapsUrl ? (
+              <SecondaryButton
+                compact
+                label="Open in Google Maps"
+                icon="navigate"
+                onPress={() => gp.googleMapsUrl && Linking.openURL(gp.googleMapsUrl)}
               />
-              <Text style={styles.googleHeading} numberOfLines={1}>
-                Google Maps · {data.googlePlace.name}
-              </Text>
-            </View>
-            {data.googlePlace.openNow != null ? (
-              <View
-                style={[
-                  styles.openPill,
-                  !data.googlePlace.openNow && styles.closedPill,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.openPillText,
-                    !data.googlePlace.openNow && styles.closedPillText,
-                  ]}
-                >
-                  {data.googlePlace.openNow ? 'Open now' : 'Closed'}
-                </Text>
-              </View>
             ) : null}
-          </View>
-
-          <View style={styles.googleMetaRow}>
-            {data.googlePlace.rating != null ? (
-              <Text style={styles.googleRating}>
-                ★ {data.googlePlace.rating.toFixed(1)}
-                {data.googlePlace.userRatingCount != null
-                  ? ` (${formatCompact(data.googlePlace.userRatingCount)})`
-                  : ''}
-              </Text>
-            ) : null}
-            {data.googlePlace.priceLevel ? (
-              <Text style={styles.googleMetaText}>
-                {data.googlePlace.priceLevel}
-              </Text>
-            ) : null}
-            {data.googlePlace.primaryType ? (
-              <Text style={styles.googleMetaText}>
-                {data.googlePlace.primaryType}
-              </Text>
-            ) : null}
-          </View>
-
-          {data.googlePlace.formattedAddress ? (
-            <Text style={styles.blockBody}>
-              {data.googlePlace.formattedAddress}
-            </Text>
-          ) : null}
-
-          {data.googlePlace.editorialSummary ? (
-            <Text style={styles.blockBody}>
-              {data.googlePlace.editorialSummary}
-            </Text>
-          ) : null}
-
-          {data.googlePlace.phoneNumber ? (
-            <Text style={styles.blockBody}>
-              Phone: {data.googlePlace.phoneNumber}
-            </Text>
-          ) : null}
-
-          {data.googlePlace.topReview ? (
-            <Text style={styles.reviewSnippet} numberOfLines={3}>
-              “{data.googlePlace.topReview.text}” —{' '}
-              {data.googlePlace.topReview.author}
-            </Text>
-          ) : null}
-
-          <View style={styles.googleLinksRow}>
-            {data.googlePlace.googleMapsUrl ? (
-              <Pressable
-                style={styles.linkBtn}
-                onPress={() =>
-                  data.googlePlace?.googleMapsUrl &&
-                  Linking.openURL(data.googlePlace.googleMapsUrl)
-                }
-              >
-                <Text style={styles.linkBtnText}>Open in Google Maps</Text>
-              </Pressable>
-            ) : null}
-            {data.googlePlace.websiteUrl ? (
-              <Pressable
-                style={styles.linkBtn}
-                onPress={() =>
-                  data.googlePlace?.websiteUrl &&
-                  Linking.openURL(data.googlePlace.websiteUrl)
-                }
-              >
-                <Text style={styles.linkBtnText}>Website</Text>
-              </Pressable>
+            {gp.websiteUrl ? (
+              <SecondaryButton
+                compact
+                label="Website"
+                icon="globe"
+                onPress={() => gp.websiteUrl && Linking.openURL(gp.websiteUrl)}
+              />
             ) : null}
           </View>
         </View>
       ) : null}
 
       {extracted.promos.length > 0 ? (
-        <View style={styles.promoBox}>
-          <View style={styles.promoHeader}>
-            <Ionicons
-              name="pricetag-outline"
-              size={14}
-              color={tokens.colors.accent}
-            />
-            <Text style={styles.promoHeading}>Deals & Coupons Detected</Text>
+        <View style={[styles.subCard, styles.promoCard]}>
+          <View style={styles.subHeader}>
+            <Icon name="tag" size={15} color={tokens.colors.tomato} />
+            <Text style={styles.subHeading}>Deals & coupons spotted</Text>
           </View>
           {extracted.promos.map((promo, idx) => (
             <View key={`${idx}-${promo.summary}`} style={styles.promoItem}>
-              <Text style={styles.promoSummary}>{promo.summary}</Text>
-              <View style={styles.promoMetaRow}>
-                {promo.code ? (
-                  <View style={styles.codeBadge}>
-                    <Text style={styles.codeBadgeText}>CODE: {promo.code}</Text>
-                  </View>
-                ) : null}
-                {promo.validWindow ? (
-                  <Text style={styles.promoWindow}>{promo.validWindow}</Text>
-                ) : null}
-              </View>
+              <Text style={styles.blockBody}>{promo.summary}</Text>
+              {promo.code || promo.validWindow ? (
+                <View style={styles.metaRow}>
+                  {promo.code ? (
+                    <View style={styles.codeBadge}>
+                      <Text style={styles.codeBadgeText}>CODE {promo.code}</Text>
+                    </View>
+                  ) : null}
+                  {promo.validWindow ? <Text style={styles.metricText}>{promo.validWindow}</Text> : null}
+                </View>
+              ) : null}
             </View>
           ))}
         </View>
@@ -226,19 +138,15 @@ export function OrianeDataPreview({
 
       {extracted.menuItems.length > 0 ? (
         <View style={styles.block}>
-          <Text style={styles.blockLabel}>
-            Extracted Menu & Prices ({extracted.menuItems.length})
-          </Text>
-          <View style={styles.menuList}>
-            {extracted.menuItems.map((item, idx) => (
-              <View key={`${idx}-${item.name}`} style={styles.menuRow}>
-                <Text style={styles.menuName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.menuPrice}>{item.priceLabel}</Text>
-              </View>
-            ))}
-          </View>
+          <Text style={styles.blockLabel}>Menu & prices ({extracted.menuItems.length})</Text>
+          {extracted.menuItems.map((item, idx) => (
+            <View key={`${idx}-${item.name}`} style={styles.menuRow}>
+              <Text style={styles.menuName} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={styles.menuPrice}>{item.priceLabel}</Text>
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -248,34 +156,26 @@ export function OrianeDataPreview({
       data.locationName ||
       data.locationCompleteAddress ? (
         <View style={styles.block}>
-          <Text style={styles.blockLabel}>Place Details</Text>
+          <Text style={styles.blockLabel}>Place details</Text>
           {extracted.exactAddress ? (
-            <Text style={styles.blockBody}>
-              Address: {extracted.exactAddress}
-            </Text>
+            <Text style={styles.blockBody}>Address: {extracted.exactAddress}</Text>
           ) : data.locationCompleteAddress || data.locationName ? (
             <Text style={styles.blockBody}>
               Location:{' '}
               {data.locationCompleteAddress ||
-                [data.locationName, data.locationCity]
-                  .filter(Boolean)
-                  .join(', ')}
+                [data.locationName, data.locationCity].filter(Boolean).join(', ')}
             </Text>
           ) : null}
           {extracted.openingHours.length > 0 ? (
-            <Text style={styles.blockBody}>
-              Hours: {extracted.openingHours.join(' · ')}
-            </Text>
+            <Text style={styles.blockBody}>Hours: {extracted.openingHours.join(' · ')}</Text>
           ) : null}
-          {extracted.transit ? (
-            <Text style={styles.blockBody}>Transit: {extracted.transit}</Text>
-          ) : null}
+          {extracted.transit ? <Text style={styles.blockBody}>Transit: {extracted.transit}</Text> : null}
         </View>
       ) : null}
 
       {extracted.taggedBrands.length > 0 ? (
         <View style={styles.block}>
-          <Text style={styles.blockLabel}>Tagged Brand / Venue</Text>
+          <Text style={styles.blockLabel}>Tagged brand / venue</Text>
           <View style={styles.tagsWrap}>
             {extracted.taggedBrands.map((brand) => (
               <View key={brand} style={styles.tagChip}>
@@ -288,14 +188,14 @@ export function OrianeDataPreview({
 
       {data.caption ? (
         <View style={styles.block}>
-          <Text style={styles.blockLabel}>Raw Caption</Text>
+          <Text style={styles.blockLabel}>Caption</Text>
           <Text style={styles.blockBody}>{data.caption}</Text>
         </View>
       ) : null}
 
       {data.transcript ? (
         <View style={styles.block}>
-          <Text style={styles.blockLabel}>Audio Transcript</Text>
+          <Text style={styles.blockLabel}>Audio transcript</Text>
           <Text style={styles.blockBody}>{data.transcript}</Text>
         </View>
       ) : null}
@@ -314,12 +214,12 @@ export function OrianeDataPreview({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: tokens.colors.surface,
+    backgroundColor: tokens.colors.surface1,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.card,
+    padding: 18,
+    gap: 14,
   },
   headerRow: {
     flexDirection: 'row',
@@ -327,39 +227,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sectionHeading: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
   },
   sourcePill: {
-    backgroundColor: tokens.colors.successBg,
-    paddingHorizontal: tokens.spacing.sm,
+    backgroundColor: tokens.colors.butterTint,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: tokens.radius.pill,
   },
   sourcePillText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.success,
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
   },
   topRow: {
     flexDirection: 'row',
-    gap: tokens.spacing.md,
+    gap: 14,
     alignItems: 'center',
   },
   thumb: {
     width: 64,
     height: 84,
-    borderRadius: tokens.radius.sm,
-    backgroundColor: tokens.colors.surfaceMuted,
+    borderRadius: tokens.radius.thumb,
+    backgroundColor: tokens.colors.surface2,
   },
   thumbPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-  },
-  thumbPlaceholderText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
   },
   creatorCol: {
     flex: 1,
@@ -374,188 +268,111 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: tokens.colors.surfaceMuted,
+    backgroundColor: tokens.colors.surface2,
   },
   creatorName: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.cardTitle,
+    fontSize: 15,
+    color: tokens.colors.ink,
     flexShrink: 1,
   },
   creatorHandle: {
     ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    color: tokens.colors.muted,
   },
   metricsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
+    gap: 10,
     marginTop: 2,
   },
   metricText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
   },
-  googleCard: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
+  subCard: {
+    backgroundColor: tokens.colors.surface2,
     borderRadius: tokens.radius.md,
-    padding: tokens.spacing.md,
+    padding: 14,
     gap: 6,
   },
-  googleHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+  promoCard: {
+    backgroundColor: tokens.colors.category.recipe.well,
   },
-  googleTitleRow: {
+  subHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  subHeading: {
+    ...tokens.typography.smallMedium,
+    color: tokens.colors.ink,
     flex: 1,
   },
-  googleHeading: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
-    flexShrink: 1,
-  },
-  openPill: {
-    backgroundColor: tokens.colors.successBg,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: tokens.radius.pill,
-  },
-  closedPill: {
-    backgroundColor: tokens.colors.dangerBg,
-  },
-  openPillText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.success,
-  },
-  closedPillText: {
-    color: tokens.colors.danger,
-  },
-  googleMetaRow: {
+  metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 10,
   },
-  googleRating: {
+  rating: {
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.ink,
+  },
+  review: {
     ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
-    fontWeight: '600',
-  },
-  googleMetaText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
-  },
-  reviewSnippet: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
+    color: tokens.colors.muted,
     fontStyle: 'italic',
   },
-  googleLinksRow: {
+  linksRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 2,
-  },
-  linkBtn: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: tokens.radius.sm,
-  },
-  linkBtnText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
-  },
-  promoBox: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    borderRadius: tokens.radius.md,
-    padding: tokens.spacing.md,
-    gap: 6,
-  },
-  promoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  promoHeading: {
-    ...tokens.typography.micro,
-    color: tokens.colors.accent,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    marginTop: 4,
   },
   promoItem: {
     gap: 4,
   },
-  promoSummary: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
-  },
-  promoMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-  },
   codeBadge: {
-    backgroundColor: tokens.colors.surface,
     borderWidth: 1,
-    borderColor: tokens.colors.accent,
+    borderColor: tokens.colors.tomato,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.white,
   },
   codeBadgeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.accent,
-  },
-  promoWindow: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
-  },
-  menuList: {
-    gap: 6,
-    marginTop: 2,
+    ...tokens.typography.tag,
+    color: tokens.colors.tomato,
   },
   menuRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: tokens.spacing.sm,
+    gap: 8,
   },
   menuName: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.small,
+    color: tokens.colors.ink,
     flex: 1,
   },
   menuPrice: {
-    ...tokens.typography.micro,
-    color: tokens.colors.accent,
+    ...tokens.typography.smallMedium,
+    color: tokens.colors.ink,
   },
   block: {
     gap: 4,
-    paddingTop: tokens.spacing.sm,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: tokens.colors.surfaceMuted,
+    borderTopColor: tokens.colors.hairline,
   },
   blockLabel: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.muted,
   },
   blockBody: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    ...tokens.typography.small,
+    color: tokens.colors.ink,
   },
   tagsWrap: {
     flexDirection: 'row',
@@ -563,14 +380,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tagChip: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    paddingHorizontal: tokens.spacing.sm,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.pill,
     maxWidth: '100%',
   },
   tagText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
   },
 });

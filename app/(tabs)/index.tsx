@@ -1,340 +1,204 @@
 import React, { useMemo, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { CategoryFolderCard } from '@/components/CategoryFolderCard';
-import { ReelCard } from '@/components/ReelCard';
+import { MapPreviewCard } from '@/components/MapPreviewCard';
+import { SaveCard } from '@/components/SaveCard';
 import { StateView } from '@/components/StateView';
-import { VaultMap } from '@/components/VaultMap';
-import { useReelsStore } from '@/context/ReelsContext';
+import { CircleButton } from '@/components/ui/Buttons';
+import { SaveBar } from '@/components/ui/SaveBar';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { SeerLogo } from '@/components/ui/SeerLogo';
 import { useReels } from '@/hooks/useReels';
+import { useReelsStore } from '@/context/ReelsContext';
+import { useSaveFlow } from '@/context/SaveFlowContext';
+import { COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
+import { greeting } from '@/utils/format';
 import { extractMapPins } from '@/utils/mapPins';
 
-const FOLDER_ORDER: ReelCategory[] = [
-  'recipe',
-  'course',
-  'resource',
-  'place',
-  'itinerary',
-  'inspiration',
-  'other',
-];
+const USER_NAME = 'Sara';
 
-type SmartMapFilter = 'all' | 'open' | 'deal' | 'outdoor' | 'groups';
-
-const MAP_FILTERS: { key: SmartMapFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'open', label: 'Open Now' },
-  { key: 'deal', label: 'Has Deal' },
-  { key: 'outdoor', label: 'Outdoor' },
-  { key: 'groups', label: 'Groups' },
-];
-
-export default function VaultScreen() {
+export default function HomeScreen() {
   const router = useRouter();
-  const {
-    reels,
-    filteredReels,
-    categoryCounts,
-    searchQuery,
-    setSearchQuery,
-    status,
-    errorMessage,
-    clearFilters,
-    retry,
-  } = useReels();
-
+  const { openSave } = useSaveFlow();
+  const { reels, categoryCounts, status, errorMessage, retry } = useReels();
   const { mustTryDishes } = useReelsStore();
-  const [mapFilter, setMapFilter] = useState<SmartMapFilter>('all');
+  const [link, setLink] = useState('');
 
-  const isSearching = searchQuery.trim().length > 0;
-
-  const latestByCategory = useMemo(() => {
-    const map: Partial<Record<ReelCategory, string>> = {};
+  const mapPins = useMemo(() => extractMapPins(reels), [reels]);
+  const mapCaption = useMemo(() => {
+    const cities = new Set<string>();
+    let trips = 0;
     for (const reel of reels) {
-      if (!map[reel.category]) {
-        map[reel.category] = reel.title;
+      if (reel.details.kind === 'place') cities.add(reel.details.city);
+      if (reel.details.kind === 'itinerary') {
+        trips += 1;
+        cities.add(reel.details.destination);
       }
     }
-    return map;
+    const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    return [
+      count(mapPins.length, 'place', 'places'),
+      count(cities.size, 'city', 'cities'),
+      count(trips, 'trip', 'trips'),
+    ].join(' · ');
+  }, [reels, mapPins.length]);
+
+  const featuredPlace = useMemo(() => {
+    const place = reels.find((r) => r.details.kind === 'place');
+    return place?.details.kind === 'place' ? place.details.placeName : undefined;
   }, [reels]);
 
-  const allMapPins = useMemo(() => extractMapPins(reels), [reels]);
-  const mapPins = useMemo(() => {
-    if (mapFilter === 'all') return allMapPins;
-    return allMapPins.filter((pin) => {
-      if (mapFilter === 'open') return pin.openNow === true;
-      if (mapFilter === 'deal') return Boolean(pin.promoSummary);
-      const am = (pin.amenities ?? []).map((a) => a.toLowerCase());
-      if (mapFilter === 'outdoor') return am.includes('outdoor seating');
-      if (mapFilter === 'groups') return am.includes('good for groups');
-      return true;
-    });
-  }, [allMapPins, mapFilter]);
+  const featuredDish = useMemo(() => reels.find((r) => r.details.kind === 'recipe')?.title, [reels]);
+  const pendingMustTryCount = useMemo(
+    () => mustTryDishes.filter((d) => !d.tried).length,
+    [mustTryDishes],
+  );
 
-  const handleOpenFolder = (category: ReelCategory) => {
-    router.push(`/folder/${category}`);
+  const openFolder = (category: ReelCategory) => router.push(`/folder/${category}`);
+  const openReel = (reel: ReelItem) => router.push(`/reel/${reel.id}`);
+  const submitLink = () => {
+    const url = link.trim();
+    setLink('');
+    if (url) {
+      router.push({ pathname: '/analyze', params: { url } });
+      return;
+    }
+    openSave();
   };
 
-  const handleOpenReel = (reel: ReelItem) => {
-    router.push(`/reel/${reel.id}`);
-  };
+  const folderRows = useMemo(() => {
+    const rows: ReelCategory[][] = [];
+    for (let i = 0; i < COLLECTION_ORDER.length; i += 2) {
+      rows.push(COLLECTION_ORDER.slice(i, i + 2));
+    }
+    return rows;
+  }, []);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brandTitle}>Seer</Text>
-          <Text style={styles.subtitle}>
-            Vault · {reels.length} saved · UAE (AED)
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <SeerLogo size={30} />
+          <View style={styles.headerActions}>
+            <CircleButton icon="search" accessibilityLabel="Search your saves" onPress={() => router.push('/library')} />
+            <CircleButton accessibilityLabel="Profile" onPress={() => router.push('/profile')}>
+              <Text style={styles.avatarText}>{USER_NAME[0]}</Text>
+            </CircleButton>
+          </View>
+        </View>
+
+        <View style={styles.intro}>
+          <Text style={styles.greeting}>
+            {greeting()}, {USER_NAME}
+          </Text>
+          <Text style={styles.title} accessibilityRole="header">
+            Your little world, all in one place.
           </Text>
         </View>
-        <Pressable
-          onPress={() => router.push('/add')}
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && styles.addButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Add a reel"
-        >
-          <Ionicons name="add" size={16} color={tokens.colors.textOnAccent} />
-          <Text style={styles.addButtonText}>Add Reel</Text>
-        </Pressable>
-      </View>
 
-      <View style={styles.controls}>
-        <View style={styles.searchBar}>
-          <Ionicons
-            name="search-outline"
-            size={16}
-            color={tokens.colors.textMuted}
-          />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search all saved reels..."
-            placeholderTextColor={tokens.colors.textMuted}
-            style={styles.searchInput}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {isSearching && (
-            <Pressable
-              onPress={() => setSearchQuery('')}
-              hitSlop={8}
-              accessibilityLabel="Clear search"
-            >
-              <Ionicons
-                name="close-circle"
-                size={16}
-                color={tokens.colors.textMuted}
-              />
-            </Pressable>
-          )}
-        </View>
-      </View>
+        <SaveBar
+          value={link}
+          onChangeText={setLink}
+          onSubmit={submitLink}
+          showStartHere
+          onHelperLinkPress={() => router.push('/add')}
+          style={styles.saveBar}
+        />
 
-      {status === 'loading' ? (
-        <View style={styles.stateWrapper}>
-          <StateView
-            variant="loading"
-            title="Loading your vault..."
-            description="Fetching saved reels and folders."
-          />
+        <View style={styles.quickRow}>
+          <Pressable
+            onPress={() => router.push('/must-try')}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.quickPillLabel}>
+              Must-Try Dishes{pendingMustTryCount > 0 ? ` · ${pendingMustTryCount}` : ''}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/itinerary-builder')}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.quickPillLabel}>Auto-Itinerary</Text>
+          </Pressable>
         </View>
-      ) : status === 'error' ? (
-        <View style={styles.stateWrapper}>
+
+        {status === 'loading' ? (
+          <StateView variant="loading" title="Opening your scrapbook…" />
+        ) : status === 'error' ? (
           <StateView
             variant="error"
-            title="Could not load vault"
+            title="Something went sideways."
             description={errorMessage ?? 'Please try again in a moment.'}
-            actionLabel="Retry"
+            actionLabel="Try again"
             onAction={retry}
           />
-        </View>
-      ) : isSearching ? (
-        <FlatList
-          data={filteredReels}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={
-            <Text style={styles.sectionLabel}>
-              Search results ({filteredReels.length})
-            </Text>
-          }
-          renderItem={({ item }) => (
-            <ReelCard reel={item} onPress={handleOpenReel} />
-          )}
-          ListEmptyComponent={
-            <StateView
-              variant="empty"
-              title="No matching reels"
-              description="Try a different keyword or browse your category folders."
-              actionLabel="Clear search"
-              onAction={clearFilters}
-            />
-          }
-        />
-      ) : (
-        <ScrollView contentContainerStyle={styles.folderScrollContent}>
-          <View style={styles.mapSection}>
-            <View style={styles.mapSectionHeader}>
-              <Text style={styles.sectionLabelInline}>Saved Places Map</Text>
-              <Pressable
+        ) : (
+          <>
+            <View style={styles.section}>
+              <SectionHeader title="Your world" actionLabel="See map" onAction={() => router.push('/map')} />
+              <MapPreviewCard
+                featuredLabel={featuredPlace}
+                dishLabel={featuredDish}
+                caption={mapCaption}
                 onPress={() => router.push('/map')}
-                style={styles.expandButton}
-                accessibilityRole="button"
-                accessibilityLabel="Expand map"
-              >
-                <Text style={styles.expandButtonText}>Expand</Text>
-                <Ionicons
-                  name="expand-outline"
-                  size={13}
-                  color={tokens.colors.textPrimary}
-                />
-              </Pressable>
+              />
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.mapFilterRow}
-            >
-              {MAP_FILTERS.map((f) => {
-                const active = mapFilter === f.key;
-                return (
-                  <Pressable
-                    key={f.key}
-                    onPress={() => setMapFilter(f.key)}
-                    style={[
-                      styles.mapFilterChip,
-                      active && styles.mapFilterChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.mapFilterChipText,
-                        active && styles.mapFilterChipTextActive,
-                      ]}
-                    >
-                      {f.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <VaultMap
-              pins={mapPins}
-              height={210}
-              onOpenReel={(reelId) => router.push(`/reel/${reelId}`)}
-            />
-          </View>
 
-          <View style={styles.quickToolsRow}>
-            <Pressable
-              style={styles.quickToolCard}
-              onPress={() => router.push('/must-try')}
-            >
-              <Ionicons
-                name="restaurant-outline"
-                size={16}
-                color={tokens.colors.category.place.text}
-              />
-              <View style={styles.quickToolBody}>
-                <Text style={styles.quickToolTitle}>Must-Try Dishes</Text>
-                <Text style={styles.quickToolSub}>
-                  {mustTryDishes.length} saved
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={tokens.colors.textMuted}
-              />
-            </Pressable>
-            <Pressable
-              style={styles.quickToolCard}
-              onPress={() => router.push('/itinerary-builder')}
-            >
-              <Ionicons
-                name="trail-sign-outline"
-                size={16}
-                color={tokens.colors.category.itinerary.text}
-              />
-              <View style={styles.quickToolBody}>
-                <Text style={styles.quickToolTitle}>Build Itinerary</Text>
-                <Text style={styles.quickToolSub}>Auto-route places</Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={tokens.colors.textMuted}
-              />
-            </Pressable>
-          </View>
-
-          <View style={styles.foldersSection}>
-            <Text style={styles.sectionLabel}>Folders</Text>
-            <View style={styles.folderGrid}>
-              <View style={styles.folderRow}>
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[0]}
-                  count={categoryCounts[FOLDER_ORDER[0]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[0]]}
-                  onPress={handleOpenFolder}
-                />
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[1]}
-                  count={categoryCounts[FOLDER_ORDER[1]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[1]]}
-                  onPress={handleOpenFolder}
-                />
-              </View>
-              <View style={styles.folderRow}>
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[2]}
-                  count={categoryCounts[FOLDER_ORDER[2]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[2]]}
-                  onPress={handleOpenFolder}
-                />
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[3]}
-                  count={categoryCounts[FOLDER_ORDER[3]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[3]]}
-                  onPress={handleOpenFolder}
-                />
-              </View>
-              <View style={styles.folderRow}>
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[4]}
-                  count={categoryCounts[FOLDER_ORDER[4]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[4]]}
-                  onPress={handleOpenFolder}
-                />
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[5]}
-                  count={categoryCounts[FOLDER_ORDER[5]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[5]]}
-                  onPress={handleOpenFolder}
-                />
+            <View style={styles.section}>
+              <SectionHeader title="Collections" actionLabel="See all" onAction={() => router.push('/library')} />
+              <View style={styles.folderGrid}>
+                {folderRows.map((row, rowIdx) => (
+                  <View key={rowIdx} style={styles.folderRow}>
+                    {row.map((category) => (
+                      <CategoryFolderCard
+                        key={category}
+                        category={category}
+                        count={categoryCounts[category]}
+                        sample={reels.find((r) => r.category === category)}
+                        showClip={category === 'itinerary'}
+                        onPress={openFolder}
+                      />
+                    ))}
+                    {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+                  </View>
+                ))}
               </View>
             </View>
-          </View>
-        </ScrollView>
-      )}
+
+            <View style={styles.section}>
+              <SectionHeader title="Recently saved" actionLabel="See all" onAction={() => router.push('/library')} />
+              {reels.length === 0 ? (
+                <StateView
+                  variant="empty"
+                  title="Not in your scrapbook yet."
+                  description="Paste a link above and Seer will sort it for you."
+                />
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.recentRow}
+                  style={styles.recentScroller}
+                >
+                  {reels.slice(0, 8).map((reel, index) => (
+                    <SaveCard key={reel.id} reel={reel} index={index} onPress={openReel} />
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -342,177 +206,80 @@ export default function VaultScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.bg,
+  },
+  content: {
+    paddingHorizontal: tokens.screenMargin,
+    paddingTop: 12,
+    paddingBottom: tokens.layout.navClearance,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.border,
+    height: tokens.size.touchMin,
   },
-  brandTitle: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  addButton: {
+  headerActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: tokens.colors.accent,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radius.pill,
+    gap: 10,
   },
-  addButtonPressed: {
-    opacity: 0.85,
+  avatarText: {
+    fontFamily: tokens.fonts.displaySemiBold,
+    fontSize: 17,
+    color: tokens.colors.ink,
   },
-  addButtonText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textOnAccent,
+  intro: {
+    marginTop: 28,
+    gap: 8,
   },
-  controls: {
-    backgroundColor: tokens.colors.surface,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.border,
+  greeting: {
+    ...tokens.typography.small,
+    color: tokens.colors.muted,
   },
-  searchBar: {
+  title: {
+    ...tokens.typography.displayXL,
+    color: tokens.colors.ink,
+  },
+  saveBar: {
+    marginTop: 24,
+  },
+  quickRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    height: 40,
+    gap: 10,
+    marginTop: 12,
   },
-  searchInput: {
+  quickPill: {
     flex: 1,
-    ...tokens.typography.body,
-    color: tokens.colors.textPrimary,
-    paddingVertical: 0,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.surface1,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    alignItems: 'center',
   },
-  sectionLabel: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: tokens.spacing.md,
+  quickPillLabel: {
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.ink,
   },
-  folderScrollContent: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
+  pressed: {
+    opacity: 0.75,
+  },
+  section: {
+    marginTop: tokens.spacing.section,
   },
   folderGrid: {
-    gap: tokens.spacing.md,
+    gap: 22,
   },
   folderRow: {
     flexDirection: 'row',
-    gap: tokens.spacing.md,
+    gap: 14,
   },
-  mapSection: {
-    gap: tokens.spacing.sm,
+  recentScroller: {
+    marginHorizontal: -tokens.screenMargin,
   },
-  foldersSection: {
-    marginTop: tokens.spacing.xl,
-  },
-  mapSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionLabelInline: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  expandButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: tokens.radius.sm,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-  },
-  expandButtonText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
-  },
-  mapFilterRow: {
-    gap: 6,
-    paddingBottom: 4,
-  },
-  mapFilterChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-  },
-  mapFilterChipActive: {
-    backgroundColor: tokens.colors.accent,
-    borderColor: tokens.colors.accent,
-  },
-  mapFilterChipText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
-  },
-  mapFilterChipTextActive: {
-    color: tokens.colors.textOnAccent,
-  },
-  quickToolsRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.sm,
-  },
-  quickToolCard: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 10,
-  },
-  quickToolBody: {
-    flex: 1,
-    gap: 1,
-  },
-  quickToolTitle: {
-    ...tokens.typography.caption,
-    fontWeight: '600',
-    color: tokens.colors.textPrimary,
-  },
-  quickToolSub: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
-  },
-  listContent: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-  },
-  separator: {
-    height: tokens.spacing.md,
-  },
-  stateWrapper: {
-    padding: tokens.spacing.lg,
+  recentRow: {
+    paddingHorizontal: tokens.screenMargin,
+    gap: 12,
   },
 });

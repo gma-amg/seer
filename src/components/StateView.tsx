@@ -1,11 +1,7 @@
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { SecondaryButton } from '@/components/ui/Buttons';
+import { EyeE } from '@/components/ui/EyeE';
 import { tokens } from '@/theme/tokens';
 
 interface StateViewProps {
@@ -16,28 +12,15 @@ interface StateViewProps {
   onAction?: () => void;
 }
 
-export function StateView({
-  variant,
-  title,
-  description,
-  actionLabel,
-  onAction,
-}: StateViewProps) {
+/** Empty / loading / error state: 64 px eye-e, Fraunces 24 title, one muted line, one button. */
+export function StateView({ variant, title, description, actionLabel, onAction }: StateViewProps) {
   return (
     <View style={styles.container}>
-      {variant === 'loading' && (
-        <ActivityIndicator size="small" color={tokens.colors.accent} />
-      )}
-      <Text
-        style={[styles.title, variant === 'error' && styles.errorTitle]}
-      >
-        {title}
-      </Text>
+      <EyeE size={64} motion={variant === 'loading' ? 'scan' : 'glance'} />
+      <Text style={styles.title}>{title}</Text>
       {description ? <Text style={styles.description}>{description}</Text> : null}
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} style={styles.button}>
-          <Text style={styles.buttonText}>{actionLabel}</Text>
-        </Pressable>
+        <SecondaryButton label={actionLabel} onPress={onAction} compact style={styles.button} />
       ) : null}
     </View>
   );
@@ -47,36 +30,23 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: tokens.spacing.xxl,
-    paddingHorizontal: tokens.spacing.xl,
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surface,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
+    paddingVertical: 40,
+    paddingHorizontal: 24,
+    gap: 10,
   },
   title: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.section,
+    color: tokens.colors.ink,
     textAlign: 'center',
-  },
-  errorTitle: {
-    color: tokens.colors.danger,
+    marginTop: 8,
   },
   description: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
+    ...tokens.typography.small,
+    color: tokens.colors.muted,
     textAlign: 'center',
+    maxWidth: 300,
   },
   button: {
-    marginTop: tokens.spacing.sm,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
-    backgroundColor: tokens.colors.accent,
-  },
-  buttonText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textOnAccent,
+    marginTop: 10,
   },
 });

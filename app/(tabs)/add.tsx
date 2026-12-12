@@ -10,6 +10,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { PrimaryButton } from '@/components/ui/Buttons';
 import {
   detectPlatform,
   SAMPLE_DEMO_URLS,
@@ -45,14 +47,13 @@ export default function AddReelScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>Add Reel</Text>
-          <Text style={styles.subtitle}>
-            Paste any Instagram or TikTok link. Seer analyzes it on a dedicated
-            screen and opens your enriched card.
-          </Text>
-        </View>
+        <ScreenHeader
+          eyebrow="Save a reel"
+          title="Drop a link"
+          caption="Paste any Instagram or TikTok reel. Seer analyzes it and turns it into an actionable card."
+        />
 
         <View style={styles.inputCard}>
           <View style={styles.inputLabelRow}>
@@ -66,7 +67,7 @@ export default function AddReelScreen() {
                       : 'logo-tiktok'
                   }
                   size={12}
-                  color={tokens.colors.textPrimary}
+                  color={tokens.colors.ink}
                 />
                 <Text style={styles.platformBadgeText}>
                   {detectedPlatform === 'instagram' ? 'Instagram' : 'TikTok'}
@@ -79,7 +80,7 @@ export default function AddReelScreen() {
             <Ionicons
               name="link-outline"
               size={18}
-              color={tokens.colors.textMuted}
+              color={tokens.colors.muted}
             />
             <TextInput
               value={url}
@@ -88,7 +89,7 @@ export default function AddReelScreen() {
                 if (validationError) setValidationError(null);
               }}
               placeholder="https://www.instagram.com/reel/..."
-              placeholderTextColor={tokens.colors.textMuted}
+              placeholderTextColor={tokens.colors.placeholder}
               style={styles.input}
               autoCapitalize="none"
               autoCorrect={false}
@@ -105,7 +106,7 @@ export default function AddReelScreen() {
                 <Ionicons
                   name="close-circle"
                   size={18}
-                  color={tokens.colors.textMuted}
+                  color={tokens.colors.muted}
                 />
               </Pressable>
             ) : null}
@@ -115,27 +116,17 @@ export default function AddReelScreen() {
             <Text style={styles.errorText}>{validationError}</Text>
           ) : null}
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.analyzeBtn,
-              pressed && styles.analyzeBtnPressed,
-            ]}
+          <PrimaryButton
+            label="Analyze & Save Reel"
             onPress={() => handleAnalyze()}
-          >
-            <Ionicons
-              name="sparkles-outline"
-              size={16}
-              color={tokens.colors.textOnAccent}
-            />
-            <Text style={styles.analyzeBtnText}>Analyze & Save Reel</Text>
-          </Pressable>
+          />
         </View>
 
         <View style={styles.samplesCard}>
-          <Text style={styles.sectionTitle}>Try a Live Sample Reel</Text>
+          <Text style={styles.sectionTitle}>Try a live sample reel</Text>
           <Text style={styles.helperText}>
-            Tap any sample to jump straight into the live Oriane + Google Places
-            analysis flow.
+            Tap any sample to jump straight into the live Oriane + Groq AI +
+            Google Places analysis flow.
           </Text>
 
           <View style={styles.samplesList}>
@@ -169,31 +160,21 @@ export default function AddReelScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.bg,
   },
   scrollContent: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-  },
-  header: {
-    gap: tokens.spacing.xs,
-  },
-  title: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
+    paddingHorizontal: tokens.screenMargin,
+    paddingTop: 12,
+    gap: 20,
+    paddingBottom: tokens.layout.navClearance,
   },
   inputCard: {
-    backgroundColor: tokens.colors.surface,
+    backgroundColor: tokens.colors.surface1,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.card,
+    padding: 18,
+    gap: 14,
   },
   inputLabelRow: {
     flexDirection: 'row',
@@ -201,117 +182,96 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    ...tokens.typography.caption,
-    fontWeight: '600',
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.ink,
   },
   platformBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.surfaceMuted,
+    backgroundColor: tokens.colors.surface2,
   },
   platformBadgeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
   },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.sm,
+    gap: 10,
     borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
+    borderColor: tokens.colors.hairline,
     borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    height: 46,
-    backgroundColor: tokens.colors.background,
+    paddingHorizontal: 14,
+    height: 48,
+    backgroundColor: tokens.colors.bg,
   },
   input: {
     flex: 1,
-    ...tokens.typography.body,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.small,
+    color: tokens.colors.ink,
     paddingVertical: 0,
   },
   errorText: {
     ...tokens.typography.caption,
-    color: tokens.colors.danger,
-  },
-  analyzeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.accent,
-    borderRadius: tokens.radius.md,
-    paddingVertical: 13,
-  },
-  analyzeBtnPressed: {
-    opacity: 0.85,
-  },
-  analyzeBtnText: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textOnAccent,
+    color: tokens.colors.tomato,
   },
   samplesCard: {
-    backgroundColor: tokens.colors.surface,
+    backgroundColor: tokens.colors.surface1,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.card,
+    padding: 18,
+    gap: 12,
   },
   sectionTitle: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
   },
   helperText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    ...tokens.typography.helper,
+    color: tokens.colors.muted,
   },
   samplesList: {
-    gap: tokens.spacing.sm,
+    gap: 10,
   },
   sampleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: tokens.spacing.sm,
-    padding: tokens.spacing.md,
+    gap: 10,
+    padding: 14,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    backgroundColor: tokens.colors.background,
+    borderColor: tokens.colors.hairline,
+    backgroundColor: tokens.colors.bg,
   },
   sampleRowPressed: {
-    backgroundColor: tokens.colors.surfaceMuted,
+    backgroundColor: tokens.colors.surface2,
   },
   sampleBody: {
     flex: 1,
     gap: 2,
   },
   sampleLabel: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.cardTitle,
+    color: tokens.colors.ink,
   },
   sampleUrl: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textMuted,
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
   },
   sampleBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
+    backgroundColor: tokens.colors.surface2,
   },
   sampleBadgeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
   },
 });

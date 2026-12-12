@@ -7,14 +7,13 @@ interface MobileFrameProps {
 }
 
 /**
- * Renders the app inside a centered mobile viewport on desktop browsers
- * so judges and designers see mobile proportions immediately, while
- * rendering edge-to-edge on actual phones.
+ * Renders the app inside a centered 390 px phone frame on desktop browsers,
+ * and edge-to-edge on actual phones.
  */
 export function MobileFrame({ children }: MobileFrameProps) {
   const { width } = useWindowDimensions();
   const isDesktopWeb =
-    Platform.OS === 'web' && width > tokens.layout.mobileFrameMaxWidth + 48;
+    Platform.OS === 'web' && width > tokens.layout.mobileFrameWidth + 48;
 
   if (!isDesktopWeb) {
     return <View style={styles.nativeContainer}>{children}</View>;
@@ -30,23 +29,22 @@ export function MobileFrame({ children }: MobileFrameProps) {
 const styles = StyleSheet.create({
   nativeContainer: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.bg,
   },
   desktopBackdrop: {
     flex: 1,
-    backgroundColor: tokens.colors.canvasOuter,
+    backgroundColor: tokens.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: tokens.spacing.lg,
+    paddingVertical: 24,
   },
   phoneShell: {
-    width: tokens.layout.mobileFrameMaxWidth,
+    width: tokens.layout.mobileFrameWidth,
     flex: 1,
-    maxHeight: 860,
-    backgroundColor: tokens.colors.background,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
+    maxHeight: tokens.layout.mobileFrameMaxHeight,
+    backgroundColor: tokens.colors.bg,
+    borderRadius: 44,
     overflow: 'hidden',
+    boxShadow: '0px 30px 80px rgba(43,33,29,0.18)',
   },
 });
