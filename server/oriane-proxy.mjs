@@ -415,11 +415,11 @@ async function lookupGooglePlace(query, coords) {
     ) {
       amenities.push('Parking');
     }
-    if (
-      p.accessibilityOptions &&
-      Object.values(p.accessibilityOptions).some((v) => v === true)
-    ) {
+    if (p.accessibilityOptions?.wheelchairAccessibleEntrance === true) {
       amenities.push('Wheelchair accessible');
+    }
+    if (p.accessibilityOptions?.wheelchairAccessibleParking === true) {
+      amenities.push('Accessible parking');
     }
     return {
       place: {
