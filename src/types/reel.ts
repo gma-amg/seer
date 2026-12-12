@@ -1,4 +1,10 @@
-export type ReelCategory = 'recipe' | 'course' | 'place' | 'itinerary';
+export type ReelCategory =
+  | 'recipe'
+  | 'course'
+  | 'place'
+  | 'itinerary'
+  | 'inspiration'
+  | 'other';
 
 export type ReelPlatform = 'instagram' | 'tiktok';
 
@@ -82,11 +88,68 @@ export interface ItineraryDetails {
   stops: ItineraryStop[];
 }
 
+export interface InspirationDetails {
+  kind: 'inspiration';
+  quote?: string;
+  theme: string;
+  takeaways: string[];
+  tags: string[];
+}
+
+export interface OtherDetails {
+  kind: 'other';
+  keyPoints: string[];
+  tags: string[];
+}
+
 export type ReelDetails =
   | RecipeDetails
   | CourseDetails
   | PlaceDetails
-  | ItineraryDetails;
+  | ItineraryDetails
+  | InspirationDetails
+  | OtherDetails;
+
+export interface MustTryDish {
+  id: string;
+  reelId: string;
+  placeName: string;
+  city: string;
+  dishName: string;
+  priceLabel: string;
+  tried: boolean;
+  addedAt: string;
+}
+
+export interface OrianeComment {
+  text: string;
+  author: string | null;
+  likesCount: number | null;
+}
+
+export interface AIReelInsights {
+  category: ReelCategory;
+  title?: string;
+  summary?: string;
+  placeKind?: PlaceKind | null;
+  placeQuery?: string | null;
+  quote?: string | null;
+  theme?: string | null;
+  takeaways?: string[];
+  ingredients?: { name: string; quantity: string; estimatedAed: number }[];
+  steps?: string[];
+  menuItems?: ExtractedMenuItem[];
+  courses?: CourseEntry[];
+  stops?: {
+    day: number;
+    timeSlot: string;
+    title: string;
+    area: string;
+    note: string;
+    estimatedAed: number;
+  }[];
+  commentHighlights?: string[];
+}
 
 export interface ExtractedPromo {
   summary: string;
@@ -159,7 +222,10 @@ export interface OrianeMetadata {
   locationName: string | null;
   locationCity: string | null;
   locationCompleteAddress: string | null;
+  popularComments?: OrianeComment[];
+  frames?: string[];
   extracted: ExtractedInsights;
+  aiInsights?: AIReelInsights | null;
   googlePlace?: GooglePlaceData | null;
 }
 
@@ -186,6 +252,8 @@ export const CATEGORY_LABELS: Record<ReelCategory, string> = {
   course: 'Courses',
   place: 'Place',
   itinerary: 'Itinerary',
+  inspiration: 'Inspiration',
+  other: 'Other',
 };
 
 export const CATEGORY_FILTER_OPTIONS: {
@@ -197,4 +265,6 @@ export const CATEGORY_FILTER_OPTIONS: {
   { key: 'course', label: 'Courses' },
   { key: 'place', label: 'Places' },
   { key: 'itinerary', label: 'Itineraries' },
+  { key: 'inspiration', label: 'Inspiration' },
+  { key: 'other', label: 'Other' },
 ];

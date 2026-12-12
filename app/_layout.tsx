@@ -82,6 +82,39 @@ export default function RootLayout() {
                 headerTintColor: tokens.colors.textPrimary,
               }}
             />
+            <Stack.Screen
+              name="analyze"
+              options={{
+                headerShown: true,
+                headerTitle: 'Analyzing Reel',
+                headerLeft: () => <HeaderBackButton />,
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: tokens.colors.surface },
+                headerTintColor: tokens.colors.textPrimary,
+              }}
+            />
+            <Stack.Screen
+              name="must-try"
+              options={{
+                headerShown: true,
+                headerTitle: 'Must-Try Dishes',
+                headerLeft: () => <HeaderBackButton />,
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: tokens.colors.surface },
+                headerTintColor: tokens.colors.textPrimary,
+              }}
+            />
+            <Stack.Screen
+              name="itinerary-builder"
+              options={{
+                headerShown: true,
+                headerTitle: 'Auto-Itinerary Builder',
+                headerLeft: () => <HeaderBackButton />,
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: tokens.colors.surface },
+                headerTintColor: tokens.colors.textPrimary,
+              }}
+            />
           </Stack>
         </MobileFrame>
       </ReelsProvider>

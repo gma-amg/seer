@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import {
+  AIReelInsights,
   ExtractedInsights,
   ExtractedMenuItem,
   ExtractedPromo,
   GooglePlaceData,
+  OrianeComment,
   OrianeMetadata,
   PlaceKind,
   ReelCategory,
@@ -200,10 +202,27 @@ interface OrianeApiPayload {
   locationCompleteAddress: string | null;
   latitude?: number;
   longitude?: number;
+  popularComments?: OrianeComment[];
+  frames?: string[];
+  aiInsights?: AIReelInsights | null;
   googlePlace?: GooglePlaceData | null;
 }
 
 function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
+  if (
+    data.aiInsights?.category &&
+    [
+      'recipe',
+      'course',
+      'place',
+      'itinerary',
+      'inspiration',
+      'other',
+    ].includes(data.aiInsights.category)
+  ) {
+    return data.aiInsights.category;
+  }
+
   const corpus = [
     data.title ?? '',
     data.caption ?? '',
@@ -216,11 +235,12 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     .join(' ')
     .toLowerCase();
 
-  const score = {
+  const score: Record<Exclude<ReelCategory, 'other'>, number> = {
     recipe: 0,
     course: 0,
     place: 0,
     itinerary: 0,
+    inspiration: 0,
   };
 
   const recipeWords = [
@@ -283,6 +303,37 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'bakery',
     'rooftop',
   ];
+  const inspirationWords = [
+    'motivation',
+    'motivational',
+    'mindset',
+    'discipline',
+    'quote',
+    'quotes',
+    'running',
+    'runner',
+    'marathon',
+    'workout',
+    'gym',
+    'fitness',
+    'hustle',
+    'grind',
+    'consistency',
+    'keep going',
+    'never give up',
+    'self improvement',
+    'selfimprovement',
+    'daily reminder',
+    'affirmation',
+    'gratitude',
+    'inspire',
+    'inspiration',
+    'habits',
+    'morning routine',
+    'growth',
+    'focus',
+    'believe in yourself',
+  ];
 
   const hasWord = (word: string) =>
     new RegExp(
@@ -294,14 +345,16 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
   for (const w of courseWords) if (hasWord(w)) score.course += 2;
   for (const w of itineraryWords) if (hasWord(w)) score.itinerary += 2;
   for (const w of placeWords) if (hasWord(w)) score.place += 2;
+  for (const w of inspirationWords) if (hasWord(w)) score.inspiration += 2;
   if (data.locationName || data.locationCity) score.place += 2;
+  if (data.googlePlace) score.place += 2;
 
   const ranked = (
-    Object.entries(score) as [ReelCategory, number][]
+    Object.entries(score) as [Exclude<ReelCategory, 'other'>, number][]
   ).sort((a, b) => b[1] - a[1]);
 
   if (ranked[0][1] > 0) return ranked[0][0];
-  return 'place';
+  return 'other';
 }
 
 function buildTitleFromOriane(data: OrianeApiPayload): string {
@@ -490,7 +543,15 @@ function buildReelFromOriane(
     locationName: data.locationName,
     locationCity: data.locationCity,
     locationCompleteAddress: data.locationCompleteAddress,
-    extracted,
+    popularComments: data.popularComments ?? [],
+    frames: data.frames ?? [],
+    extracted:
+      data.aiInsights?.menuItems &&
+      data.aiInsights.menuItems.length > 0 &&
+      extracted.menuItems.length === 0
+        ? { ...extracted, menuItems: data.aiInsights.menuItems }
+        : extracted,
+    aiInsights: data.aiInsights ?? null,
     googlePlace: data.googlePlace
       ? {
           ...data.googlePlace,
@@ -498,6 +559,74 @@ function buildReelFromOriane(
         }
       : null,
   };
+
+  if (category === 'inspiration') {
+    const quoteCandidate =
+      data.aiInsights?.quote ||
+      data.onScreenText.find((t) => t.trim().length > 10) ||
+      (data.transcript && data.transcript.length <= 220
+        ? data.transcript.trim()
+        : null) ||
+      (data.caption || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .find((l) => l.length > 12 && !l.startsWith('#')) ||
+      undefined;
+    const theme =
+      data.aiInsights?.theme ||
+      (data.hashtags[0] ? `#${data.hashtags[0].replace(/^#/, '')}` : 'Mindset & Inspiration');
+    const takeaways =
+      data.aiInsights?.takeaways && data.aiInsights.takeaways.length > 0
+        ? data.aiInsights.takeaways
+        : [summary];
+    return {
+      id,
+      title: data.aiInsights?.title || title,
+      summary: data.aiInsights?.summary || summary,
+      category: 'inspiration',
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: `Inspiration · ${theme}`,
+      orianeData,
+      details: {
+        kind: 'inspiration',
+        quote: quoteCandidate,
+        theme,
+        takeaways,
+        tags: data.hashtags.slice(0, 6),
+      },
+    };
+  }
+
+  if (category === 'other') {
+    const keyPoints =
+      data.aiInsights?.takeaways && data.aiInsights.takeaways.length > 0
+        ? data.aiInsights.takeaways
+        : data.onScreenText.length > 0
+          ? data.onScreenText.slice(0, 4)
+          : [summary];
+    return {
+      id,
+      title: data.aiInsights?.title || title,
+      summary: data.aiInsights?.summary || summary,
+      category: 'other',
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: 'Oriane Live · General',
+      orianeData,
+      details: {
+        kind: 'other',
+        keyPoints,
+        tags: data.hashtags.slice(0, 6),
+      },
+    };
+  }
 
   if (category === 'recipe') {
     const lines = (data.caption || '')
@@ -809,6 +938,48 @@ export function createFallbackReel(input: {
             estimatedAed: 0,
           },
         ],
+      },
+    };
+  }
+
+  if (input.category === 'inspiration') {
+    return {
+      id,
+      title: cleanTitle,
+      summary: cleanNotes,
+      category: 'inspiration',
+      platform: input.platform,
+      creatorHandle: '@saved-link',
+      sourceUrl: input.url,
+      savedAt,
+      orianeIndexed: false,
+      highlightMeta: 'Inspiration · Manual note',
+      details: {
+        kind: 'inspiration',
+        quote: cleanNotes,
+        theme: 'Mindset & Inspiration',
+        takeaways: [cleanNotes],
+        tags: [],
+      },
+    };
+  }
+
+  if (input.category === 'other') {
+    return {
+      id,
+      title: cleanTitle,
+      summary: cleanNotes,
+      category: 'other',
+      platform: input.platform,
+      creatorHandle: '@saved-link',
+      sourceUrl: input.url,
+      savedAt,
+      orianeIndexed: false,
+      highlightMeta: 'General · Manual note',
+      details: {
+        kind: 'other',
+        keyPoints: [cleanNotes],
+        tags: [],
       },
     };
   }

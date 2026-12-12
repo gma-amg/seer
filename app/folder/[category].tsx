@@ -21,6 +21,8 @@ const VALID_CATEGORIES: ReelCategory[] = [
   'course',
   'place',
   'itinerary',
+  'inspiration',
+  'other',
 ];
 
 export default function CategoryFolderScreen() {

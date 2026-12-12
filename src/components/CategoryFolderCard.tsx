@@ -32,6 +32,16 @@ export const FOLDER_META: Record<
     subtitle: 'Day-by-day plans',
     icon: 'trail-sign-outline',
   },
+  inspiration: {
+    title: 'Inspiration',
+    subtitle: 'Quotes, mindset & fitness',
+    icon: 'sparkles-outline',
+  },
+  other: {
+    title: 'Other',
+    subtitle: 'General saved reels',
+    icon: 'folder-outline',
+  },
 };
 
 interface CategoryFolderCardProps {

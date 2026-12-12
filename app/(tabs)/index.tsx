@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -15,12 +15,30 @@ import { CategoryFolderCard } from '@/components/CategoryFolderCard';
 import { ReelCard } from '@/components/ReelCard';
 import { StateView } from '@/components/StateView';
 import { VaultMap } from '@/components/VaultMap';
+import { useReelsStore } from '@/context/ReelsContext';
 import { useReels } from '@/hooks/useReels';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
 import { extractMapPins } from '@/utils/mapPins';
 
-const FOLDER_ORDER: ReelCategory[] = ['recipe', 'course', 'place', 'itinerary'];
+const FOLDER_ORDER: ReelCategory[] = [
+  'recipe',
+  'course',
+  'place',
+  'itinerary',
+  'inspiration',
+  'other',
+];
+
+type SmartMapFilter = 'all' | 'open' | 'deal' | 'outdoor' | 'groups';
+
+const MAP_FILTERS: { key: SmartMapFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'open', label: 'Open Now' },
+  { key: 'deal', label: 'Has Deal' },
+  { key: 'outdoor', label: 'Outdoor' },
+  { key: 'groups', label: 'Groups' },
+];
 
 export default function VaultScreen() {
   const router = useRouter();
@@ -36,6 +54,9 @@ export default function VaultScreen() {
     retry,
   } = useReels();
 
+  const { mustTryDishes } = useReelsStore();
+  const [mapFilter, setMapFilter] = useState<SmartMapFilter>('all');
+
   const isSearching = searchQuery.trim().length > 0;
 
   const latestByCategory = useMemo(() => {
@@ -48,7 +69,18 @@ export default function VaultScreen() {
     return map;
   }, [reels]);
 
-  const mapPins = useMemo(() => extractMapPins(reels), [reels]);
+  const allMapPins = useMemo(() => extractMapPins(reels), [reels]);
+  const mapPins = useMemo(() => {
+    if (mapFilter === 'all') return allMapPins;
+    return allMapPins.filter((pin) => {
+      if (mapFilter === 'open') return pin.openNow === true;
+      if (mapFilter === 'deal') return Boolean(pin.promoSummary);
+      const am = (pin.amenities ?? []).map((a) => a.toLowerCase());
+      if (mapFilter === 'outdoor') return am.includes('outdoor seating');
+      if (mapFilter === 'groups') return am.includes('good for groups');
+      return true;
+    });
+  }, [allMapPins, mapFilter]);
 
   const handleOpenFolder = (category: ReelCategory) => {
     router.push(`/folder/${category}`);
@@ -175,11 +207,82 @@ export default function VaultScreen() {
                 />
               </Pressable>
             </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.mapFilterRow}
+            >
+              {MAP_FILTERS.map((f) => {
+                const active = mapFilter === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => setMapFilter(f.key)}
+                    style={[
+                      styles.mapFilterChip,
+                      active && styles.mapFilterChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.mapFilterChipText,
+                        active && styles.mapFilterChipTextActive,
+                      ]}
+                    >
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
             <VaultMap
               pins={mapPins}
               height={210}
               onOpenReel={(reelId) => router.push(`/reel/${reelId}`)}
             />
+          </View>
+
+          <View style={styles.quickToolsRow}>
+            <Pressable
+              style={styles.quickToolCard}
+              onPress={() => router.push('/must-try')}
+            >
+              <Ionicons
+                name="restaurant-outline"
+                size={16}
+                color={tokens.colors.category.place.text}
+              />
+              <View style={styles.quickToolBody}>
+                <Text style={styles.quickToolTitle}>Must-Try Dishes</Text>
+                <Text style={styles.quickToolSub}>
+                  {mustTryDishes.length} saved
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color={tokens.colors.textMuted}
+              />
+            </Pressable>
+            <Pressable
+              style={styles.quickToolCard}
+              onPress={() => router.push('/itinerary-builder')}
+            >
+              <Ionicons
+                name="trail-sign-outline"
+                size={16}
+                color={tokens.colors.category.itinerary.text}
+              />
+              <View style={styles.quickToolBody}>
+                <Text style={styles.quickToolTitle}>Build Itinerary</Text>
+                <Text style={styles.quickToolSub}>Auto-route places</Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color={tokens.colors.textMuted}
+              />
+            </Pressable>
           </View>
 
           <View style={styles.foldersSection}>
@@ -210,6 +313,20 @@ export default function VaultScreen() {
                   category={FOLDER_ORDER[3]}
                   count={categoryCounts[FOLDER_ORDER[3]]}
                   latestTitle={latestByCategory[FOLDER_ORDER[3]]}
+                  onPress={handleOpenFolder}
+                />
+              </View>
+              <View style={styles.folderRow}>
+                <CategoryFolderCard
+                  category={FOLDER_ORDER[4]}
+                  count={categoryCounts[FOLDER_ORDER[4]]}
+                  latestTitle={latestByCategory[FOLDER_ORDER[4]]}
+                  onPress={handleOpenFolder}
+                />
+                <CategoryFolderCard
+                  category={FOLDER_ORDER[5]}
+                  count={categoryCounts[FOLDER_ORDER[5]]}
+                  latestTitle={latestByCategory[FOLDER_ORDER[5]]}
                   onPress={handleOpenFolder}
                 />
               </View>
@@ -334,6 +451,58 @@ const styles = StyleSheet.create({
   expandButtonText: {
     ...tokens.typography.micro,
     color: tokens.colors.textPrimary,
+  },
+  mapFilterRow: {
+    gap: 6,
+    paddingBottom: 4,
+  },
+  mapFilterChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    backgroundColor: tokens.colors.surface,
+  },
+  mapFilterChipActive: {
+    backgroundColor: tokens.colors.accent,
+    borderColor: tokens.colors.accent,
+  },
+  mapFilterChipText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
+  },
+  mapFilterChipTextActive: {
+    color: tokens.colors.textOnAccent,
+  },
+  quickToolsRow: {
+    flexDirection: 'row',
+    gap: tokens.spacing.sm,
+  },
+  quickToolCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+    backgroundColor: tokens.colors.surface,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+    borderRadius: tokens.radius.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: 10,
+  },
+  quickToolBody: {
+    flex: 1,
+    gap: 1,
+  },
+  quickToolTitle: {
+    ...tokens.typography.caption,
+    fontWeight: '600',
+    color: tokens.colors.textPrimary,
+  },
+  quickToolSub: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textMuted,
   },
   listContent: {
     padding: tokens.spacing.lg,
