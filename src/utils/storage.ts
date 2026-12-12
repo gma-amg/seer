@@ -42,9 +42,12 @@ export function getOrCreateGuestId(): string {
   if (existing && typeof existing === 'string' && existing.length >= 8) {
     return existing;
   }
-  const generated = `guest-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 10)}`;
+  const generated =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? `guest-${globalThis.crypto.randomUUID()}`
+      : `guest-${Date.now().toString(36)}-${Math.random()
+          .toString(36)
+          .slice(2, 10)}`;
   writeStoredJson(key, generated);
   return generated;
 }

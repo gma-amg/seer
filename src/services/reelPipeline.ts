@@ -214,6 +214,7 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     [
       'recipe',
       'course',
+      'resource',
       'place',
       'itinerary',
       'inspiration',

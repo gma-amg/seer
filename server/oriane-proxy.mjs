@@ -1239,9 +1239,9 @@ const RATE_LIMIT_MAX_REQUESTS = 40;
 const rateBuckets = new Map();
 
 function checkRateLimit(req) {
-  const fwd = req.headers['x-forwarded-for'];
+  const nfIp = req.headers['x-nf-client-connection-ip'];
   const ip =
-    (typeof fwd === 'string' ? fwd.split(',')[0].trim() : null) ||
+    (typeof nfIp === 'string' && nfIp.trim()) ||
     req.socket?.remoteAddress ||
     'unknown';
   const now = Date.now();
@@ -1545,6 +1545,10 @@ export async function handleApiRequest(req, res) {
   }
 
   if (req.method === 'POST' && urlPath === '/api/places/search') {
+    if (!checkRateLimit(req)) {
+      sendJson(res, 429, { ok: false, reason: 'rate_limited' });
+      return true;
+    }
     await handleGooglePlacesSearch(req, res);
     return true;
   }
@@ -1553,6 +1557,10 @@ export async function handleApiRequest(req, res) {
     (req.method === 'GET' || req.method === 'PUT') &&
     urlPath === '/api/vault/state'
   ) {
+    if (!checkRateLimit(req)) {
+      sendJson(res, 429, { ok: false, reason: 'rate_limited' });
+      return true;
+    }
     await handleVaultState(req, res);
     return true;
   }
