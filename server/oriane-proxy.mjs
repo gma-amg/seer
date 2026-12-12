@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import http from 'node:http';
 import net from 'node:net';
 
@@ -436,6 +437,29 @@ server.on('upgrade', (req, socket, head) => {
   });
   upstream.on('error', () => socket.destroy());
 });
+
+const START_METRO = process.argv.includes('--start-metro');
+
+let metroChild = null;
+if (START_METRO) {
+  const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  metroChild = spawn(
+    npxBin,
+    ['expo', 'start', '--web', '--port', String(METRO_PORT)],
+    { stdio: 'inherit' },
+  );
+  const shutdown = () => {
+    if (metroChild && !metroChild.killed) {
+      metroChild.kill('SIGTERM');
+    }
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  metroChild.on('exit', (code) => {
+    server.close(() => process.exit(code ?? 0));
+  });
+}
 
 server.listen(LISTEN_PORT, '0.0.0.0', () => {
   console.log(
