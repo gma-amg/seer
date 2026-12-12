@@ -52,13 +52,18 @@ export function ReelsProvider({ children }: { children: React.ReactNode }) {
   const [mustTryDishes, setMustTryDishes] =
     useState<MustTryDish[]>(INITIAL_MUST_TRY);
   const detailsCacheRef = useRef<Map<string, ReelDetails>>(new Map());
+  const reelsByIdRef = useRef<Map<string, ReelItem>>(
+    new Map(SEED_REELS.map((item) => [item.id, item])),
+  );
 
   const addReel = useCallback((item: ReelItem) => {
-    setReels((prev) => [item, ...prev]);
+    reelsByIdRef.current.set(item.id, item);
+    setReels((prev) => [item, ...prev.filter((r) => r.id !== item.id)]);
   }, []);
 
   const getReelById = useCallback(
-    (id: string) => reels.find((item) => item.id === id),
+    (id: string) =>
+      reels.find((item) => item.id === id) ?? reelsByIdRef.current.get(id),
     [reels],
   );
 
