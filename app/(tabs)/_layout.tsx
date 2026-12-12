@@ -67,7 +67,7 @@ export default function TabsLayout() {
                     }}
                     accessibilityRole="tab"
                     accessibilityLabel={item.label}
-                    accessibilityState={{ selected: active }}
+                    aria-selected={active}
                     style={({ pressed }) => [
                       styles.item,
                       active && !save && styles.active,

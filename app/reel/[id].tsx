@@ -114,7 +114,7 @@ export default function ReelDetailScreen() {
                 <Pressable
                   key={key}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: done }}
+                  aria-checked={done}
                   accessibilityLabel={ingredient.name}
                   onPress={() =>
                     setChecked((previous) =>
