@@ -87,19 +87,25 @@ export default function ReelDetailScreen() {
       <Text style={styles.body}>{reel.summary}</Text>
       {detail.kind === 'recipe' && (
         <>
-          {detail.ingredients.length > 0 && <View style={styles.chips}>
-            <Tag text={detail.prepMinutes + ' min prep'} />
-            <Tag text={detail.servings + ' servings'} />
-          </View>}
+          {detail.ingredients.length > 0 && (
+            <View style={styles.chips}>
+              <Tag text={detail.prepMinutes + ' min prep'} />
+              <Tag text={detail.servings + ' servings'} />
+            </View>
+          )}
           <View style={styles.readTag}>
             <EyeE size={18} />
             <Text style={styles.caption}>
-              {reel.orianeIndexed ? 'Seer read this' : 'Your notes'} · prices
-              are estimates
+              {reel.orianeIndexed ? 'Seer read this' : 'Your notes'} · prices are
+              estimates
             </Text>
           </View>
           <Text style={styles.section}>Ingredients</Text>
-          {detail.ingredients.length === 0 && <Text style={styles.caption}>Ingredients and recipe timings have not been added yet.</Text>}
+          {detail.ingredients.length === 0 && (
+            <Text style={styles.caption}>
+              Ingredients and recipe timings have not been added yet.
+            </Text>
+          )}
           <View>
             {detail.ingredients.map((ingredient, index) => {
               const key = String(index);
@@ -140,7 +146,9 @@ export default function ReelDetailScreen() {
                     <Text style={styles.caption}>{ingredient.quantity}</Text>
                   </View>
                   <Text style={styles.price}>
-                    {ingredient.estimatedAed > 0 ? 'AED ' + ingredient.estimatedAed.toFixed(2) : 'Not estimated'}
+                    {ingredient.estimatedAed > 0
+                      ? 'AED ' + ingredient.estimatedAed.toFixed(2)
+                      : 'Not estimated'}
                   </Text>
                 </Pressable>
               );
@@ -151,12 +159,16 @@ export default function ReelDetailScreen() {
             <View style={styles.bagSurface}>
               <Text style={styles.caption}>Estimated ingredients total</Text>
               <Text style={styles.title}>
-                {detail.estimatedTotalAed > 0 ? 'AED ' + detail.estimatedTotalAed.toFixed(2) : 'Not estimated yet'}
+                {detail.estimatedTotalAed > 0
+                  ? 'AED ' + detail.estimatedTotalAed.toFixed(2)
+                  : 'Not estimated yet'}
               </Text>
-              {detail.ingredients.length > 0 && <Text style={styles.caption}>
-                {checked.length} of {detail.ingredients.length} ingredients
-                checked
-              </Text>}
+              {detail.ingredients.length > 0 && (
+                <Text style={styles.caption}>
+                  {checked.length} of {detail.ingredients.length} ingredients
+                  checked
+                </Text>
+              )}
             </View>
           </View>
           <Text style={styles.section}>Make it yours</Text>
@@ -200,7 +212,8 @@ export default function ReelDetailScreen() {
         <>
           <Text style={styles.section}>{detail.placeName}</Text>
           <Text style={styles.body}>
-            {[detail.area, detail.city].filter(Boolean).join(', ') || 'Location not added yet'}
+            {[detail.area, detail.city].filter(Boolean).join(', ') ||
+              'Location not added yet'}
           </Text>
           <Text style={styles.heading}>{reel.highlightMeta}</Text>
           <Pressable
@@ -244,10 +257,14 @@ export default function ReelDetailScreen() {
         <>
           <View style={styles.chips}>
             {detail.destination ? <Tag text={detail.destination} /> : null}
-            {detail.estimatedBudgetAed > 0 && <Tag text={detail.daysCount + ' days'} />}
+            {detail.estimatedBudgetAed > 0 && (
+              <Tag text={detail.daysCount + ' days'} />
+            )}
           </View>
           <Text style={styles.heading}>
-            {detail.estimatedBudgetAed > 0 ? 'Est. AED ' + detail.estimatedBudgetAed + ' for your trip' : 'Trip budget not estimated yet'}
+            {detail.estimatedBudgetAed > 0
+              ? 'Est. AED ' + detail.estimatedBudgetAed + ' for your trip'
+              : 'Trip budget not estimated yet'}
           </Text>
           {detail.stops.map((stop) => (
             <View key={stop.id} style={styles.card}>

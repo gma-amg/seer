@@ -19,7 +19,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={({ state, navigation }) => {
+      tabBar={({ state, emitter, navigateToTab }) => {
         const selected = state.routes[state.index].name;
         const items = [
           { name: 'index', label: 'Home', icon: 'home-outline' as const },
@@ -57,13 +57,13 @@ export default function TabsLayout() {
                         (route) => route.name === item.name,
                       );
                       if (!route) return;
-                      const event = navigation.emit({
+                      const event = emitter.emit({
                         type: 'tabPress',
                         target: route.key,
                         canPreventDefault: true,
                       });
                       if (!event.defaultPrevented)
-                        navigation.navigate(route.name);
+                        navigateToTab(route.key);
                     }}
                     accessibilityRole="tab"
                     accessibilityLabel={item.label}

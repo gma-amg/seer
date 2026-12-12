@@ -16,7 +16,7 @@ export function LineArt({
   height?: number;
 }) {
   return (
-    <Svg width={width} height={height} viewBox="0 0 120 90" accessible={false}>
+    <Svg width={width} height={height} viewBox="0 0 120 90" aria-hidden>
       <G
         fill="none"
         stroke={tokens.colors.category[category].text}

@@ -28,7 +28,7 @@ export function WorldPreview({
         viewBox="0 0 350 180"
         preserveAspectRatio="none"
         style={StyleSheet.absoluteFill}
-        accessible={false}
+        aria-hidden
       >
         <Path
           d="M40 0 L72 180 M151 0 L130 180 M251 0 L285 180 M0 58 L350 41 M0 101 L350 86 M0 154 L350 140"

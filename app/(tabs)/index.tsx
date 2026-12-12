@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,7 +40,7 @@ export default function HomeScreen() {
   } = useReels();
   const [searchOpen, setSearchOpen] = useState(false);
   const [url, setUrl] = useState('');
-  const searchRef = useRef<TextInput>(null);
+  const searchRef = useRef<TextInputInstance>(null);
   const pins = useMemo(() => extractMapPins(reels), [reels]);
   const recent = useMemo(
     () =>
@@ -51,7 +52,10 @@ export default function HomeScreen() {
   const openReel = (reel: ReelItem) => router.push(`/reel/${reel.id}`);
   const openSave = () =>
     // Expo Router decodes local params once more after query parsing.
-    router.push({ pathname: '/add', params: { url: encodeURIComponent(url.trim()) } });
+    router.push({
+      pathname: '/add',
+      params: { url: encodeURIComponent(url.trim()) },
+    });
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
