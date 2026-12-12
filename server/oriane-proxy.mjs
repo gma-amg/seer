@@ -11,6 +11,23 @@ const METRO_PORT = Number(process.env.METRO_PORT || 8082);
 const ORIANE_BASE_URL = 'https://connect.oriane.xyz';
 const ORIANE_API_KEY = process.env.ORIANE_API_KEY || '';
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
+const LLM_API_KEY =
+  process.env.LLM_API_KEY ||
+  process.env.GROQ_API_KEY ||
+  process.env.OPENROUTER_API_KEY ||
+  '';
+const LLM_API_URL =
+  process.env.LLM_API_URL ||
+  (process.env.GROQ_API_KEY
+    ? 'https://api.groq.com/openai/v1/chat/completions'
+    : process.env.OPENROUTER_API_KEY
+      ? 'https://openrouter.ai/api/v1/chat/completions'
+      : 'https://api.groq.com/openai/v1/chat/completions');
+const LLM_MODEL =
+  process.env.LLM_MODEL ||
+  (process.env.OPENROUTER_API_KEY && !process.env.GROQ_API_KEY
+    ? 'meta-llama/llama-3.3-70b-instruct:free'
+    : 'llama-3.3-70b-versatile');
 const GOOGLE_PLACES_TEXT_SEARCH_URL =
   'https://places.googleapis.com/v1/places:searchText';
 const GOOGLE_PLACES_FIELD_MASK = [
@@ -306,7 +323,147 @@ function normalizeOrianeResult(item, source) {
     locationCompleteAddress: item.locationCompleteAddress ?? null,
     latitude,
     longitude,
+    popularComments: Array.isArray(item.popularComments)
+      ? item.popularComments
+          .map((c) => {
+            if (typeof c === 'string') {
+              return { text: c.trim(), author: null, likesCount: null };
+            }
+            if (c && typeof c === 'object') {
+              const text = String(c.text ?? c.comment ?? c.body ?? '').trim();
+              if (!text) return null;
+              return {
+                text: text.slice(0, 220),
+                author: c.author ?? c.username ?? c.profileHandle ?? null,
+                likesCount:
+                  typeof c.likesCount === 'number' ? c.likesCount : null,
+              };
+            }
+            return null;
+          })
+          .filter(Boolean)
+          .slice(0, 6)
+      : [],
+    frames: Array.isArray(firstMedia?.frames ?? item.frames)
+      ? (firstMedia?.frames ?? item.frames)
+          .map((f) => (typeof f === 'string' ? f : f?.url ?? f?.mediaUrl ?? ''))
+          .filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u))
+          .slice(0, 6)
+      : [],
   };
+}
+
+const VALID_CATEGORIES = new Set([
+  'recipe',
+  'course',
+  'place',
+  'itinerary',
+  'inspiration',
+  'other',
+]);
+
+async function classifyAndExtractWithLLM(normalized) {
+  if (!LLM_API_KEY) return null;
+  const promptPayload = {
+    title: normalized.title,
+    caption: (normalized.caption || '').slice(0, 1800),
+    transcript: (normalized.transcript || '').slice(0, 1400),
+    onScreenText: (normalized.onScreenText || []).slice(0, 10),
+    hashtags: (normalized.hashtags || []).slice(0, 15),
+    mentions: (normalized.mentions || []).slice(0, 8),
+    locationName: normalized.locationName,
+    locationCity: normalized.locationCity,
+    popularComments: (normalized.popularComments || [])
+      .map((c) => c.text)
+      .slice(0, 5),
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    const res = await fetch(LLM_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${LLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: LLM_MODEL,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You classify social media reels into exactly one category: "recipe", "course", "place", "itinerary", "inspiration", or "other". ' +
+              'Use "inspiration" for motivational quotes, fitness/running, mindset, self-improvement, or aesthetic lifestyle reels. ' +
+              'Use "other" if it does not clearly fit recipe/course/place/itinerary/inspiration. Never classify non-location reels as "place". ' +
+              'Return valid JSON with keys: category, title, summary, placeKind ("restaurant"|"hotel"|"attraction"|null), placeQuery (string|null), quote (string|null), theme (string|null), takeaways (string[]), ingredients ([{name,quantity,estimatedAed}]), steps (string[]), menuItems ([{name,priceLabel}]), courses ([{title,provider,audience,duration,costLabel,url}]), stops ([{day,timeSlot,title,area,note,estimatedAed}]), commentHighlights (string[]).',
+          },
+          {
+            role: 'user',
+            content: JSON.stringify(promptPayload),
+          },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const raw = json?.choices?.[0]?.message?.content;
+    if (!raw || typeof raw !== 'string') return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !VALID_CATEGORIES.has(parsed.category)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function hasStrongPlaceSignal(normalized) {
+  if (normalized.locationName || normalized.locationCompleteAddress) return true;
+  if (
+    typeof normalized.latitude === 'number' &&
+    typeof normalized.longitude === 'number'
+  ) {
+    return true;
+  }
+  const text = [
+    normalized.title || '',
+    normalized.caption || '',
+    ...(normalized.hashtags || []),
+    ...(normalized.onScreenText || []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  if (text.includes('📍')) return true;
+  return /\b(restaurant|cafe|bakery|bistro|hotel|resort|brunch|menu|buffet|dine|reservation|rooftop|coffee shop|pastry)\b/.test(
+    text,
+  );
+}
+
+async function enrichNormalizedReel(normalized) {
+  const aiInsights = await classifyAndExtractWithLLM(normalized);
+  const shouldLookupPlace = aiInsights
+    ? aiInsights.category === 'place' || aiInsights.category === 'itinerary'
+    : hasStrongPlaceSignal(normalized);
+
+  let googlePlace = null;
+  if (shouldLookupPlace) {
+    const placeQuery =
+      (typeof aiInsights?.placeQuery === 'string' &&
+        aiInsights.placeQuery.trim()) ||
+      buildGooglePlaceQuery(normalized);
+    if (placeQuery) {
+      const lookup = await lookupGooglePlace(placeQuery, {
+        latitude: normalized.latitude,
+        longitude: normalized.longitude,
+      });
+      googlePlace = lookup.place;
+    }
+  }
+  return { ...normalized, aiInsights, googlePlace };
 }
 
 const PRICE_LEVEL_LABELS = {
@@ -571,14 +728,10 @@ async function handleOrianeReel(req, res) {
       : null;
     if (searchHit) {
       const normalized = normalizeOrianeResult(searchHit, 'oriane_search');
-      const placeQuery = buildGooglePlaceQuery(normalized);
-      const { place: googlePlace } = await lookupGooglePlace(placeQuery, {
-        latitude: normalized.latitude,
-        longitude: normalized.longitude,
-      });
+      const enriched = await enrichNormalizedReel(normalized);
       return sendJson(res, 200, {
         ok: true,
-        data: { ...normalized, googlePlace },
+        data: enriched,
       });
     }
 
@@ -612,14 +765,10 @@ async function handleOrianeReel(req, res) {
       : null;
     if (acquireHit) {
       const normalized = normalizeOrianeResult(acquireHit, 'oriane_acquire');
-      const placeQuery = buildGooglePlaceQuery(normalized);
-      const { place: googlePlace } = await lookupGooglePlace(placeQuery, {
-        latitude: normalized.latitude,
-        longitude: normalized.longitude,
-      });
+      const enriched = await enrichNormalizedReel(normalized);
       return sendJson(res, 200, {
         ok: true,
-        data: { ...normalized, googlePlace },
+        data: enriched,
       });
     }
 
@@ -1004,6 +1153,8 @@ const server = http.createServer((req, res) => {
       ok: true,
       orianeConfigured: Boolean(ORIANE_API_KEY),
       googlePlacesConfigured: Boolean(GOOGLE_MAPS_API_KEY),
+      llmConfigured: Boolean(LLM_API_KEY),
+      llmModel: LLM_API_KEY ? LLM_MODEL : null,
     });
   }
 

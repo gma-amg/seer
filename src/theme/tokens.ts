@@ -37,6 +37,8 @@ export const tokens = {
       course: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
       place: { bg: '#D1FAE5', text: '#065F46', border: '#A7F3D0' },
       itinerary: { bg: '#EDE9FE', text: '#5B21B6', border: '#DDD6FE' },
+      inspiration: { bg: '#FCE7F3', text: '#9D174D', border: '#FBCFE8' },
+      other: { bg: '#F3F4F6', text: '#374151', border: '#D1D5DB' },
     },
   },
 

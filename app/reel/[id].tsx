@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   Linking,
@@ -6,19 +6,35 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { CourseDetailContent } from '@/components/details/CourseDetailContent';
+import { GeneralReelDetailContent } from '@/components/details/GeneralReelDetailContent';
 import { ItineraryDetailContent } from '@/components/details/ItineraryDetailContent';
 import { RecipeDetailContent } from '@/components/details/RecipeDetailContent';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
 import { tokens } from '@/theme/tokens';
-import { PlaceDetails, ReelItem } from '@/types/reel';
+import {
+  CATEGORY_LABELS,
+  PlaceDetails,
+  ReelCategory,
+  ReelItem,
+} from '@/types/reel';
+
+const ALL_CATEGORIES: ReelCategory[] = [
+  'place',
+  'recipe',
+  'course',
+  'itinerary',
+  'inspiration',
+  'other',
+];
 
 function formatCompact(n: number | null | undefined): string {
   if (n == null) return '';
@@ -34,8 +50,12 @@ function PlaceDetailContent({
   reel: ReelItem;
   details: PlaceDetails;
 }) {
+  const router = useRouter();
+  const { toggleMustTryDish, isMustTryDish } = useReelsStore();
+  const [customDish, setCustomDish] = useState('');
   const gp = reel.orianeData?.googlePlace;
   const extracted = reel.orianeData?.extracted;
+  const comments = reel.orianeData?.popularComments ?? [];
   const thumb = gp?.photos?.[0] ?? reel.orianeData?.thumbnailMediaUrl;
   const galleryPhotos = Array.from(
     new Set(
@@ -283,15 +303,113 @@ function PlaceDetailContent({
         </View>
       ) : null}
 
-      {menuRows.length > 0 ? (
+      {details.placeKind === 'restaurant' || menuRows.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Menu Highlights</Text>
-          {menuRows.map((row, idx) => (
-            <View key={`${idx}-${row.name}`} style={styles.listRow}>
-              <Text style={styles.listLabel}>{row.name}</Text>
-              <Text style={styles.listValue}>{row.price}</Text>
-            </View>
-          ))}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Menu & Must-Try Dishes</Text>
+            <Pressable
+              onPress={() => router.push('/must-try')}
+              hitSlop={6}
+            >
+              <Text style={styles.linkText}>View Must-Try List</Text>
+            </Pressable>
+          </View>
+          {menuRows.length > 0 ? (
+            menuRows.map((row, idx) => {
+              const saved = isMustTryDish(reel.id, row.name);
+              return (
+                <View key={`${idx}-${row.name}`} style={styles.menuMustTryRow}>
+                  <View style={styles.menuDishInfo}>
+                    <Text style={styles.listLabel}>{row.name}</Text>
+                    <Text style={styles.meta}>{row.price}</Text>
+                  </View>
+                  <Pressable
+                    style={[
+                      styles.mustTryBtn,
+                      saved && styles.mustTryBtnSaved,
+                    ]}
+                    onPress={() =>
+                      toggleMustTryDish({
+                        reelId: reel.id,
+                        placeName: details.placeName,
+                        city: details.city,
+                        dishName: row.name,
+                        priceLabel: row.price,
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      saved
+                        ? `Remove ${row.name} from Must-Try list`
+                        : `Add ${row.name} to Must-Try list`
+                    }
+                  >
+                    <Ionicons
+                      name={saved ? 'checkmark' : 'add'}
+                      size={13}
+                      color={
+                        saved
+                          ? tokens.colors.surface
+                          : tokens.colors.textPrimary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.mustTryBtnText,
+                        saved && styles.mustTryBtnTextSaved,
+                      ]}
+                    >
+                      {saved ? 'Must-Try' : 'Add to Must-Try'}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })
+          ) : (
+            <Text style={styles.meta}>
+              No dish prices found in the caption — note any dish you saw in the
+              reel below.
+            </Text>
+          )}
+          <View style={styles.customDishRow}>
+            <TextInput
+              value={customDish}
+              onChangeText={setCustomDish}
+              placeholder="Note a must-try dish (e.g. Pistachio croissant)..."
+              placeholderTextColor={tokens.colors.textMuted}
+              style={styles.customDishInput}
+              returnKeyType="done"
+              onSubmitEditing={() => {
+                const dish = customDish.trim();
+                if (!dish) return;
+                toggleMustTryDish({
+                  reelId: reel.id,
+                  placeName: details.placeName,
+                  city: details.city,
+                  dishName: dish,
+                  priceLabel: 'Noted from reel',
+                });
+                setCustomDish('');
+              }}
+            />
+            <Pressable
+              style={styles.addDishBtn}
+              onPress={() => {
+                const dish = customDish.trim();
+                if (!dish) return;
+                toggleMustTryDish({
+                  reelId: reel.id,
+                  placeName: details.placeName,
+                  city: details.city,
+                  dishName: dish,
+                  priceLabel: 'Noted from reel',
+                });
+                setCustomDish('');
+              }}
+            >
+              <Text style={styles.addDishBtnText}>Add</Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -359,14 +477,27 @@ function PlaceDetailContent({
           </Text>
         </View>
       ) : null}
+
+      {comments.length > 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>From the Comments</Text>
+          {comments.slice(0, 4).map((c, idx) => (
+            <View key={`pc-${idx}`} style={styles.commentBox}>
+              {c.author ? <Text style={styles.meta}>@{c.author}</Text> : null}
+              <Text style={styles.bodyText}>{c.text}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </>
   );
 }
 
 export default function ReelDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const router = useRouter();
-  const { getReelById } = useReelsStore();
+  const { getReelById, recategorizeReel } = useReelsStore();
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
   const reel = id ? getReelById(id) : undefined;
 
   if (!reel) {
@@ -387,14 +518,75 @@ export default function ReelDetailScreen() {
       style={styles.scroll}
       contentContainerStyle={styles.container}
     >
+      <View style={styles.folderBanner}>
+        <View style={styles.folderBannerRow}>
+          <View style={styles.folderBannerLeft}>
+            <Ionicons
+              name={fresh === '1' ? 'checkmark-circle' : 'folder-outline'}
+              size={15}
+              color={
+                fresh === '1'
+                  ? tokens.colors.success
+                  : tokens.colors.textSecondary
+              }
+            />
+            <Text style={styles.folderBannerText}>
+              {fresh === '1' ? 'Saved to ' : 'Folder: '}
+              <Text style={styles.folderBannerBold}>
+                {CATEGORY_LABELS[reel.category]}
+              </Text>
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setShowFolderPicker((v) => !v)}
+            style={styles.moveBtn}
+          >
+            <Text style={styles.moveBtnText}>
+              {showFolderPicker ? 'Done' : 'Move folder'}
+            </Text>
+          </Pressable>
+        </View>
+        {showFolderPicker ? (
+          <View style={styles.folderChipRow}>
+            {ALL_CATEGORIES.map((cat) => {
+              const active = reel.category === cat;
+              return (
+                <Pressable
+                  key={cat}
+                  style={[
+                    styles.folderChip,
+                    active && styles.folderChipActive,
+                  ]}
+                  onPress={() => {
+                    recategorizeReel(reel.id, cat);
+                    setShowFolderPicker(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.folderChipText,
+                      active && styles.folderChipTextActive,
+                    ]}
+                  >
+                    {CATEGORY_LABELS[cat]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
+
       {reel.details.kind === 'place' ? (
         <PlaceDetailContent reel={reel} details={reel.details} />
       ) : reel.details.kind === 'recipe' ? (
         <RecipeDetailContent reel={reel} details={reel.details} />
       ) : reel.details.kind === 'course' ? (
         <CourseDetailContent reel={reel} details={reel.details} />
-      ) : (
+      ) : reel.details.kind === 'itinerary' ? (
         <ItineraryDetailContent reel={reel} details={reel.details} />
+      ) : (
+        <GeneralReelDetailContent reel={reel} details={reel.details} />
       )}
 
       {reel.orianeData ? (
@@ -622,5 +814,143 @@ const styles = StyleSheet.create({
   amenityChipText: {
     ...tokens.typography.micro,
     color: tokens.colors.textPrimary,
+  },
+  linkText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.accent,
+    fontWeight: '600',
+  },
+  menuMustTryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.sm,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: tokens.colors.surfaceMuted,
+  },
+  menuDishInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  mustTryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    backgroundColor: tokens.colors.surface,
+  },
+  mustTryBtnSaved: {
+    backgroundColor: tokens.colors.success,
+    borderColor: tokens.colors.success,
+  },
+  mustTryBtnText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
+  },
+  mustTryBtnTextSaved: {
+    color: tokens.colors.surface,
+  },
+  customDishRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+    marginTop: 4,
+  },
+  customDishInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    borderRadius: tokens.radius.sm,
+    paddingHorizontal: tokens.spacing.sm,
+    height: 36,
+    ...tokens.typography.caption,
+    color: tokens.colors.textPrimary,
+    backgroundColor: tokens.colors.background,
+  },
+  addDishBtn: {
+    backgroundColor: tokens.colors.accent,
+    paddingHorizontal: tokens.spacing.md,
+    height: 36,
+    borderRadius: tokens.radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addDishBtnText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textOnAccent,
+    fontWeight: '600',
+  },
+  commentBox: {
+    padding: tokens.spacing.sm,
+    borderRadius: tokens.radius.sm,
+    backgroundColor: tokens.colors.surfaceMuted,
+    gap: 2,
+  },
+  folderBanner: {
+    backgroundColor: tokens.colors.surface,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+    borderRadius: tokens.radius.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: 10,
+    gap: tokens.spacing.sm,
+  },
+  folderBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.sm,
+  },
+  folderBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  folderBannerText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textSecondary,
+  },
+  folderBannerBold: {
+    color: tokens.colors.textPrimary,
+    fontWeight: '700',
+  },
+  moveBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  moveBtnText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
+  },
+  folderChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  folderChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    backgroundColor: tokens.colors.background,
+  },
+  folderChipActive: {
+    backgroundColor: tokens.colors.accent,
+    borderColor: tokens.colors.accent,
+  },
+  folderChipText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
+  },
+  folderChipTextActive: {
+    color: tokens.colors.textOnAccent,
   },
 });
