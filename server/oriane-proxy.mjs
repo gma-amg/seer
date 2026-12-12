@@ -17,22 +17,39 @@ function sendJson(res, statusCode, payload) {
 }
 
 function readJsonBody(req) {
+  const MAX_BYTES = 64 * 1024;
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > 64 * 1024) {
+      if (settled) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > MAX_BYTES) {
+        settled = true;
+        req.destroy();
         reject(new Error('Request body too large'));
+        return;
       }
+      chunks.push(buf);
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       try {
+        const raw = Buffer.concat(chunks).toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});
       } catch {
         reject(new Error('Invalid JSON body'));
       }
     });
-    req.on('error', reject);
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
@@ -203,7 +220,9 @@ async function handleOrianeReel(req, res) {
     return sendJson(res, 400, { ok: false, error: err.message });
   }
 
-  const ref = extractReelRef(body.url);
+  const rawUrl =
+    body && typeof body === 'object' && !Array.isArray(body) ? body.url : null;
+  const ref = extractReelRef(rawUrl);
   if (!ref) {
     return sendJson(res, 400, {
       ok: false,
@@ -315,7 +334,15 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && urlPath === '/api/oriane/reel') {
-    handleOrianeReel(req, res);
+    Promise.resolve(handleOrianeReel(req, res)).catch((err) => {
+      if (!res.headersSent) {
+        sendJson(res, 500, {
+          ok: false,
+          reason: 'internal_error',
+          message: err instanceof Error ? err.message : 'Unexpected proxy error',
+        });
+      }
+    });
     return;
   }
 
