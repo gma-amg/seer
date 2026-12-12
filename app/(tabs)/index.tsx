@@ -11,6 +11,7 @@ import { SaveBar } from '@/components/ui/SaveBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SeerLogo } from '@/components/ui/SeerLogo';
 import { useReels } from '@/hooks/useReels';
+import { useSaveFlow } from '@/context/SaveFlowContext';
 import { COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
@@ -21,6 +22,7 @@ const USER_NAME = 'Sara';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { openSave } = useSaveFlow();
   const { reels, categoryCounts, status, errorMessage, retry } = useReels();
   const [link, setLink] = useState('');
 
@@ -55,7 +57,7 @@ export default function HomeScreen() {
   const submitLink = () => {
     const url = link.trim();
     setLink('');
-    router.push(url ? { pathname: '/add', params: { url } } : '/add');
+    openSave(url || undefined);
   };
 
   return (

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressScale, RoundSaveButton } from '@/components/ui/Buttons';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Icon, IconName } from '@/components/ui/Icon';
+import { useSaveFlow } from '@/context/SaveFlowContext';
 import { tokens } from '@/theme/tokens';
 
 const ITEMS: Record<string, { label: string; icon: IconName }> = {
@@ -17,6 +18,7 @@ const ITEMS: Record<string, { label: string; icon: IconName }> = {
 /** Floating glass pill nav: Home, Map, round tomato +, Library, Profile. */
 export function FloatingNav({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { openSave } = useSaveFlow();
 
   return (
     <View
@@ -41,7 +43,7 @@ export function FloatingNav({ state, emitter, navigateToTab }: BottomTabBarProps
             return (
               <RoundSaveButton
                 key={route.key}
-                onPress={onPress}
+                onPress={() => openSave()}
                 shadow
                 accessibilityLabel="Save something new"
               />

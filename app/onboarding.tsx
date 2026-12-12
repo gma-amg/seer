@@ -6,7 +6,7 @@ import { CircleButton, PrimaryButton, SecondaryButton, TextLink } from '@/compon
 import { PrintCard, StickyNote, TicketStub } from '@/components/ui/Collage';
 import { HandNote } from '@/components/ui/HandNote';
 import { SeerLogo } from '@/components/ui/SeerLogo';
-import { DropIn, Float, Marquee } from '@/components/onboarding/Motion';
+import { DropIn, Float, Marquee } from '@/components/ui/Motion';
 import { GridPaper, ReadStage, SaveStage, SortStage, UseStage } from '@/components/onboarding/Stages';
 import { setOnboarded } from '@/utils/onboarding';
 import { tokens } from '@/theme/tokens';
@@ -131,9 +131,9 @@ function Welcome({ onStart, onBrowse }: { onStart: () => void; onBrowse: () => v
           <TicketStub name="Kulture House" price="AED 24" area="JBR" rotate={9} style={{ right: 70, top: 112 }} />
         </DropIn>
         <View style={styles.logoWrap} pointerEvents="none">
-          <DropIn delay={200} from={10} style={styles.logoCard}>
-            <SeerLogo size={64} motion="glance" />
-            <HandNote text="hi, i'm seer." size={20} />
+          <DropIn delay={200} from={10} style={styles.logo}>
+            <SeerLogo size={80} motion="glance" />
+            <HandNote text="hi, i'm seer." size={22} style={styles.logoNote} />
           </DropIn>
         </View>
       </View>
@@ -192,15 +192,8 @@ const styles = StyleSheet.create({
   cta: { alignSelf: 'stretch' },
   hero: { flex: 1, minHeight: 280 },
   logoWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  logoCard: {
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 22,
-    paddingVertical: 16,
-    borderRadius: tokens.radius.lg,
-    backgroundColor: 'rgba(255,255,255,0.88)',
-    boxShadow: tokens.shadow.folder,
-  },
+  logo: { alignItems: 'center', gap: 4 },
+  logoNote: { transform: [{ rotate: '-4deg' }] },
   tape: {
     marginHorizontal: -10,
     paddingVertical: 9,

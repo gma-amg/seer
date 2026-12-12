@@ -7,7 +7,7 @@ import { EyeE } from '@/components/ui/EyeE';
 import { HandNote } from '@/components/ui/HandNote';
 import { Icon, IconName } from '@/components/ui/Icon';
 import { tokens } from '@/theme/tokens';
-import { DropIn, useStagger, useTypewriter } from './Motion';
+import { DropIn, useStagger, useTypewriter } from '@/components/ui/Motion';
 
 /** Scrapbook grid paper behind onboarding stages. */
 export function GridPaper({ color = 'rgba(43,33,29,0.06)', cell = 26 }: { color?: string; cell?: number }) {

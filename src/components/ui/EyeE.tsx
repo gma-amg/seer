@@ -14,6 +14,8 @@ interface EyeEProps {
   catchlight?: boolean;
   /** 'glance' = logo idle loop (blink + look around); 'scan' = reading/loading (use ≥56px). */
   motion?: EyeMotion;
+  /** Pupil offset in viewBox units, eased over 300ms (reading "looking around"). Overrides `motion`'s pupil. */
+  look?: [number, number];
   /** Accessible name; omit when decorative. */
   title?: string;
   style?: StyleProp<ViewStyle>;
@@ -54,6 +56,7 @@ export function EyeE({
   pupil = tokens.colors.ink,
   catchlight = size >= 48,
   motion = 'none',
+  look,
   title,
   style,
 }: EyeEProps) {
@@ -98,10 +101,35 @@ export function EyeE({
     };
   }, [motion, pupilX, pupilY, lid]);
 
+  const lookX = look?.[0] ?? 0;
+  const lookY = look?.[1] ?? 0;
+  const looking = !!look;
+  useEffect(() => {
+    if (!looking) return;
+    let cancelled = false;
+    let anim: Animated.CompositeAnimation | null = null;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (cancelled) return;
+        const x = reduce ? 0 : lookX;
+        const y = reduce ? 0 : lookY;
+        anim = Animated.parallel([
+          Animated.timing(pupilX, { toValue: x, duration: 300, easing: EASE, useNativeDriver: NATIVE }),
+          Animated.timing(pupilY, { toValue: y, duration: 300, easing: EASE, useNativeDriver: NATIVE }),
+        ]);
+        anim.start();
+      });
+    return () => {
+      cancelled = true;
+      anim?.stop();
+    };
+  }, [looking, lookX, lookY, pupilX, pupilY]);
+
   const translateX = Animated.multiply(pupilX, unit);
   const translateY = Animated.multiply(pupilY, unit);
   const lidOriginY = `${((47 - 6) / VIEW) * 100}%`;
-  const pupilCx = motion === 'scan' ? 52 : 54;
+  const pupilCx = motion === 'scan' || looking ? 52 : 54;
 
   return (
     <View
