@@ -15,7 +15,7 @@ import { MapPin } from '@/utils/mapPins';
 interface VaultMapProps {
   pins: MapPin[];
   height?: number;
-  onOpenReel: (reelId: string) => void;
+  onOpenReel?: (reelId: string) => void;
 }
 
 function formatCompact(n: number | null | undefined): string {
@@ -212,22 +212,24 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
           ) : null}
 
           <View style={styles.selectedActions}>
-            <Pressable
-              onPress={() => onOpenReel(selectedPin.reelId)}
-              style={({ pressed }) => [
-                styles.primaryActionBtn,
-                pressed && styles.actionBtnPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={`Open full details for ${selectedPin.title}`}
-            >
-              <Text style={styles.primaryActionText}>View Full Card</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={tokens.colors.surface}
-              />
-            </Pressable>
+            {onOpenReel ? (
+              <Pressable
+                onPress={() => onOpenReel(selectedPin.reelId)}
+                style={({ pressed }) => [
+                  styles.primaryActionBtn,
+                  pressed && styles.actionBtnPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Open full details for ${selectedPin.title}`}
+              >
+                <Text style={styles.primaryActionText}>View Full Card</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color={tokens.colors.surface}
+                />
+              </Pressable>
+            ) : null}
 
             {selectedPin.googleMapsUrl ? (
               <Pressable

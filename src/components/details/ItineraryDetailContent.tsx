@@ -152,7 +152,7 @@ export function ItineraryDetailContent({
       {pins.length > 0 ? (
         <View style={styles.mapSection}>
           <Text style={styles.sectionTitle}>Route Map</Text>
-          <VaultMap pins={pins} height={190} onOpenReel={() => {}} />
+          <VaultMap pins={pins} height={190} />
         </View>
       ) : null}
 
