@@ -1,19 +1,43 @@
 export type ReelCategory =
   | 'recipe'
   | 'course'
+  | 'resource'
   | 'place'
   | 'itinerary'
   | 'inspiration'
   | 'other';
 
+export type ResourceMediaType =
+  | 'book'
+  | 'podcast'
+  | 'youtube'
+  | 'substack'
+  | 'article';
+
+export const RESOURCE_TYPE_LABELS: Record<ResourceMediaType, string> = {
+  book: 'Book',
+  podcast: 'Podcast',
+  youtube: 'YouTube',
+  substack: 'Substack',
+  article: 'Article',
+};
+
 export type ReelPlatform = 'instagram' | 'tiktok';
 
 export type PlaceKind = 'restaurant' | 'hotel' | 'attraction';
+
+export interface LiveGroceryOffer {
+  store: string;
+  productTitle: string;
+  priceAed: number;
+  url: string;
+}
 
 export interface IngredientItem {
   name: string;
   quantity: string;
   estimatedAed: number;
+  liveOffers?: LiveGroceryOffer[];
   deliveryLinks: {
     app: 'Talabat' | 'Noon Minutes' | 'Instashop' | 'Careem Quik';
     estimatedAed?: number;
@@ -96,6 +120,24 @@ export interface InspirationDetails {
   tags: string[];
 }
 
+export interface ResourceEntry {
+  id: string;
+  title: string;
+  creator: string;
+  mediaType: ResourceMediaType;
+  note?: string;
+  url: string;
+}
+
+export interface ResourceDetails {
+  kind: 'resource';
+  mediaType: ResourceMediaType;
+  topic: string;
+  resources: ResourceEntry[];
+  keyTakeaways: string[];
+  tags: string[];
+}
+
 export interface OtherDetails {
   kind: 'other';
   keyPoints: string[];
@@ -105,6 +147,7 @@ export interface OtherDetails {
 export type ReelDetails =
   | RecipeDetails
   | CourseDetails
+  | ResourceDetails
   | PlaceDetails
   | ItineraryDetails
   | InspirationDetails
@@ -140,6 +183,14 @@ export interface AIReelInsights {
   steps?: string[];
   menuItems?: ExtractedMenuItem[];
   courses?: CourseEntry[];
+  resourceType?: ResourceMediaType | null;
+  resources?: {
+    title: string;
+    creator?: string;
+    mediaType?: ResourceMediaType;
+    note?: string;
+    url?: string;
+  }[];
   stops?: {
     day: number;
     timeSlot: string;
@@ -250,6 +301,7 @@ export interface ReelItem {
 export const CATEGORY_LABELS: Record<ReelCategory, string> = {
   recipe: 'Recipe',
   course: 'Courses',
+  resource: 'Resources',
   place: 'Place',
   itinerary: 'Itinerary',
   inspiration: 'Inspiration',
@@ -263,6 +315,7 @@ export const CATEGORY_FILTER_OPTIONS: {
   { key: 'all', label: 'All' },
   { key: 'recipe', label: 'Recipes' },
   { key: 'course', label: 'Courses' },
+  { key: 'resource', label: 'Resources' },
   { key: 'place', label: 'Places' },
   { key: 'itinerary', label: 'Itineraries' },
   { key: 'inspiration', label: 'Inspiration' },

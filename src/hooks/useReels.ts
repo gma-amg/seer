@@ -34,6 +34,7 @@ export function useReels() {
       all: reels.length,
       recipe: 0,
       course: 0,
+      resource: 0,
       place: 0,
       itinerary: 0,
       inspiration: 0,

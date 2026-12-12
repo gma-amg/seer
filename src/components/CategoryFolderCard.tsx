@@ -1,171 +1,186 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { PressScale } from '@/components/ui/Buttons';
+import { PaintChips, PrintCard, Stamp, StickyNote, TicketStub } from '@/components/ui/Collage';
+import { GlassPanel } from '@/components/ui/GlassPanel';
+import { Glow } from '@/components/ui/Glow';
+import { Tag } from '@/components/ui/Tag';
+import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
-import { ReelCategory } from '@/types/reel';
-
-export const FOLDER_META: Record<
-  ReelCategory,
-  {
-    title: string;
-    subtitle: string;
-    icon: React.ComponentProps<typeof Ionicons>['name'];
-  }
-> = {
-  recipe: {
-    title: 'Recipes',
-    subtitle: 'Ingredients & delivery',
-    icon: 'restaurant-outline',
-  },
-  course: {
-    title: 'Courses & Skills',
-    subtitle: 'Certs & learning links',
-    icon: 'school-outline',
-  },
-  place: {
-    title: 'Places',
-    subtitle: 'Restaurants & hotels',
-    icon: 'location-outline',
-  },
-  itinerary: {
-    title: 'Itineraries',
-    subtitle: 'Day-by-day plans',
-    icon: 'trail-sign-outline',
-  },
-  inspiration: {
-    title: 'Inspiration',
-    subtitle: 'Quotes, mindset & fitness',
-    icon: 'sparkles-outline',
-  },
-  other: {
-    title: 'Other',
-    subtitle: 'General saved reels',
-    icon: 'folder-outline',
-  },
-};
+import { ReelCategory, ReelItem } from '@/types/reel';
 
 interface CategoryFolderCardProps {
   category: ReelCategory;
   count: number;
-  latestTitle?: string;
+  /** Latest save in the collection; feeds the collage piece (ticket, stamp, note). */
+  sample?: ReelItem;
+  /** Overrides the tag text inside the folder (e.g. "Trip · 5 days"). */
+  tagLabel?: string;
+  showClip?: boolean;
   onPress: (category: ReelCategory) => void;
 }
 
+/** The signature frosted folder: tinted back, a riso print + one collage piece, glows, glass front. */
 export function CategoryFolderCard({
   category,
   count,
-  latestTitle,
+  sample,
+  tagLabel,
+  showClip,
   onPress,
 }: CategoryFolderCardProps) {
-  const meta = FOLDER_META[category];
-  const palette = tokens.colors.category[category];
+  const meta = COLLECTION_META[category];
+  const theme = tokens.colors.category[category];
+  const tag =
+    tagLabel ??
+    (sample?.details.kind === 'itinerary' ? `Trip · ${sample.details.daysCount} ${sample.details.daysCount === 1 ? 'day' : 'days'}` : meta.tag);
 
   return (
-    <Pressable
+    <PressScale
       onPress={() => onPress(category)}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={styles.wrap}
       accessibilityRole="button"
-      accessibilityLabel={`Open ${meta.title} folder with ${count} saved reels`}
+      accessibilityLabel={`Open ${meta.title}, ${count} saves`}
     >
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.iconWrap,
-            { backgroundColor: palette.bg, borderColor: palette.border },
-          ]}
-        >
-          <Ionicons name={meta.icon} size={20} color={palette.text} />
-        </View>
-        <View style={styles.countPill}>
-          <Text style={styles.countText}>{count}</Text>
-        </View>
+      <View style={styles.folder}>
+        <View style={[styles.tab, { backgroundColor: theme.folderTint }]} />
+        <View style={[styles.back, { backgroundColor: theme.folderTint }]} />
+        <PrintCard art={meta.art} num={meta.printNum} rotate={category === 'recipe' ? -7 : -6} style={styles.print} />
+        <CollagePiece category={category} sample={sample} />
+        <Glow color={theme.glow[0]} size={72} opacity={0.85} style={{ left: 18, top: 116 }} />
+        <Glow color={theme.glow[1]} size={58} opacity={0.7} style={{ right: 12, top: 128 }} />
+        <GlassPanel style={styles.front}>
+          <Tag label={tag} style={styles.tag} />
+          {showClip ? (
+            <Svg width={18} height={30} viewBox="0 0 22 34" style={styles.clip}>
+              <Path
+                d="M7 30V8a4 4 0 0 1 8 0v18a2 2 0 0 1-4 0V10"
+                fill="none"
+                stroke={tokens.colors.ink}
+                strokeWidth={1.4}
+                strokeLinecap="round"
+              />
+            </Svg>
+          ) : null}
+        </GlassPanel>
       </View>
-
-      <View style={styles.body}>
-        <Text style={styles.title}>{meta.title}</Text>
-        <Text style={styles.subtitle} numberOfLines={1}>
-          {meta.subtitle}
+      <View style={styles.caption}>
+        <Text style={styles.title} numberOfLines={1}>
+          {meta.title}
+        </Text>
+        <Text style={styles.count}>
+          {count} {count === 1 ? 'save' : 'saves'}
         </Text>
       </View>
-
-      <View style={styles.footer}>
-        <Text style={styles.latestText} numberOfLines={1}>
-          {latestTitle ?? 'No reels yet'}
-        </Text>
-        <Ionicons
-          name="chevron-forward"
-          size={14}
-          color={tokens.colors.textMuted}
-        />
-      </View>
-    </Pressable>
+    </PressScale>
   );
 }
 
+function CollagePiece({ category, sample }: { category: ReelCategory; sample?: ReelItem }) {
+  const d = sample?.details;
+  switch (COLLECTION_META[category].piece) {
+    case 'sticky': {
+      const ingredient =
+        d?.kind === 'recipe'
+          ? [...d.ingredients].sort((a, b) => a.name.length - b.name.length)[0]?.name
+          : undefined;
+      return <StickyNote text={`add ${(ingredient ?? 'burrata').toLowerCase()}!!`} rotate={8} style={styles.piece} />;
+    }
+    case 'ticket': {
+      const spend = d?.kind === 'place' ? (d.averageSpendAed ?? d.nightlyRateAed) : undefined;
+      return (
+        <TicketStub
+          name={d?.kind === 'place' ? d.placeName : 'The Little Cafe'}
+          price={spend != null ? `AED ${spend}` : 'AED 65'}
+          area={d?.kind === 'place' ? d.area : 'Al Quoz'}
+          rotate={9}
+          style={styles.ticket}
+        />
+      );
+    }
+    case 'stamp':
+      return (
+        <Stamp
+          art="torii"
+          value={d?.kind === 'itinerary' ? `${d.daysCount} ${d.daysCount === 1 ? 'day' : 'days'}` : '¥120'}
+          rotate={8}
+          style={styles.piece}
+        />
+      );
+    case 'chips':
+      return <PaintChips rotate={7} style={styles.chips} />;
+  }
+}
+
 const styles = StyleSheet.create({
-  card: {
+  wrap: {
     flex: 1,
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-    minHeight: 152,
-    justifyContent: 'space-between',
+    gap: 10,
   },
-  cardPressed: {
-    backgroundColor: tokens.colors.surfaceMuted,
+  folder: {
+    height: 180,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  tab: {
+    position: 'absolute',
+    left: 0,
+    top: 30,
+    width: 58,
+    height: 18,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
   },
-  iconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  back: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 42,
+    bottom: 0,
+    borderRadius: tokens.radius.card,
   },
-  countPill: {
-    minWidth: 26,
-    height: 24,
-    paddingHorizontal: tokens.spacing.sm,
-    borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+  print: {
+    left: 10,
+    top: 4,
   },
-  countText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
+  piece: {
+    right: 8,
+    top: 12,
   },
-  body: {
-    gap: 2,
+  ticket: {
+    right: 6,
+    top: 18,
+  },
+  chips: {
+    right: 14,
+    top: 8,
+  },
+  front: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 100,
+    bottom: 0,
+  },
+  tag: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+  },
+  clip: {
+    position: 'absolute',
+    right: 14,
+    top: -14,
+  },
+  caption: {
+    paddingLeft: 4,
   },
   title: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
   },
-  subtitle: {
+  count: {
     ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.xs,
-    paddingTop: tokens.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: tokens.colors.surfaceMuted,
-  },
-  latestText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
-    flex: 1,
+    color: tokens.colors.muted,
+    marginTop: 2,
   },
 });

@@ -42,6 +42,7 @@ const CATEGORIES: ReelCategory[] = [
   'place',
   'recipe',
   'course',
+  'resource',
   'itinerary',
   'inspiration',
   'other',
