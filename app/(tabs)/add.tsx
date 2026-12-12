@@ -159,6 +159,7 @@ export default function AddReelScreen() {
               onChangeText={(text) => {
                 setUrl(text);
                 if (validationError) setValidationError(null);
+                if (mode.kind === 'not_indexed') setMode({ kind: 'idle' });
               }}
               placeholder="https://www.instagram.com/reel/..."
               placeholderTextColor={tokens.colors.textMuted}
