@@ -88,6 +88,28 @@ export type ReelDetails =
   | PlaceDetails
   | ItineraryDetails;
 
+export interface OrianeMetadata {
+  orianeId: string | null;
+  source: 'oriane_search' | 'oriane_acquire';
+  platformId: string;
+  platformType: string | null;
+  profileDisplayName: string | null;
+  profileFollowersCount: number | null;
+  caption: string | null;
+  thumbnailMediaUrl: string | null;
+  publishedAt: string | null;
+  viewsCount: number | null;
+  likesCount: number | null;
+  commentsCount: number | null;
+  hashtags: string[];
+  transcript: string | null;
+  onScreenText: string[];
+  visualTags: string[];
+  locationName: string | null;
+  locationCity: string | null;
+  locationCompleteAddress: string | null;
+}
+
 export interface ReelItem {
   id: string;
   title: string;
@@ -100,6 +122,7 @@ export interface ReelItem {
   orianeIndexed: boolean;
   /** Short badge metric displayed on the Vault card (e.g. "AED 58 est.", "4 stops") */
   highlightMeta: string;
+  orianeData?: OrianeMetadata;
   details: ReelDetails;
 }
 

@@ -1,0 +1,346 @@
+import http from 'node:http';
+import net from 'node:net';
+
+const LISTEN_PORT = Number(process.env.PORT || 8081);
+const METRO_HOST = '127.0.0.1';
+const METRO_PORT = Number(process.env.METRO_PORT || 8082);
+const ORIANE_BASE_URL = 'https://connect.oriane.xyz';
+const ORIANE_API_KEY = process.env.ORIANE_API_KEY || '';
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 64 * 1024) {
+        reject(new Error('Request body too large'));
+      }
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function extractReelRef(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return null;
+  let parsed;
+  try {
+    parsed = new URL(
+      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    );
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const segments = parsed.pathname.split('/').filter(Boolean);
+
+  if (
+    host === 'instagram.com' ||
+    host === 'instagr.am' ||
+    host.endsWith('.instagram.com')
+  ) {
+    const idx = segments.findIndex((s) =>
+      ['reel', 'reels', 'p', 'tv'].includes(s.toLowerCase()),
+    );
+    if (idx !== -1 && segments[idx + 1]) {
+      return {
+        platform: 'instagram',
+        platformId: segments[idx + 1],
+        url: parsed.toString(),
+        isShortLink: false,
+      };
+    }
+    const shareIdx = segments.findIndex((s) => s.toLowerCase() === 'share');
+    if (shareIdx !== -1 && segments[shareIdx + 1]) {
+      return {
+        platform: 'instagram',
+        platformId: segments[shareIdx + 2] || segments[shareIdx + 1],
+        url: parsed.toString(),
+        isShortLink: true,
+      };
+    }
+    return null;
+  }
+
+  if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+    const idx = segments.findIndex((s) =>
+      ['video', 'photo', 'v'].includes(s.toLowerCase()),
+    );
+    if (idx !== -1 && segments[idx + 1]) {
+      return {
+        platform: 'tiktok',
+        platformId: segments[idx + 1],
+        url: parsed.toString(),
+      };
+    }
+    if ((host === 'vm.tiktok.com' || host === 'vt.tiktok.com') && segments[0]) {
+      return {
+        platform: 'tiktok',
+        platformId: segments[0],
+        url: parsed.toString(),
+      };
+    }
+    if (segments[0]?.toLowerCase() === 't' && segments[1]) {
+      return {
+        platform: 'tiktok',
+        platformId: segments[1],
+        url: parsed.toString(),
+      };
+    }
+    return null;
+  }
+
+  return null;
+}
+
+async function orianePost(path, body) {
+  const response = await fetch(`${ORIANE_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${ORIANE_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { ok: response.ok, status: response.status, json, text };
+}
+
+function normalizeOrianeResult(item, source) {
+  const firstMedia = Array.isArray(item.media) ? item.media[0] : null;
+  const coords = item.locationCoordinates;
+  const latitude =
+    coords && typeof coords.lat === 'number'
+      ? coords.lat
+      : coords && typeof coords.latitude === 'number'
+        ? coords.latitude
+        : undefined;
+  const longitude =
+    coords && typeof coords.lon === 'number'
+      ? coords.lon
+      : coords && typeof coords.lng === 'number'
+        ? coords.lng
+        : coords && typeof coords.longitude === 'number'
+          ? coords.longitude
+          : undefined;
+
+  return {
+    orianeId: item.id ?? null,
+    source,
+    platform: item.platform,
+    platformId: item.platformId,
+    platformType: item.platformType ?? null,
+    profileHandle: item.profileHandle ? `@${item.profileHandle}` : '@unknown',
+    profileDisplayName: item.profileDisplayName ?? null,
+    profileFollowersCount: item.profileFollowersCount ?? null,
+    title: item.title ?? null,
+    caption: item.caption ?? null,
+    thumbnailMediaUrl: item.thumbnailMediaUrl ?? null,
+    publishedAt: item.publishedAt ?? null,
+    viewsCount: item.viewsCount ?? null,
+    likesCount: item.likesCount ?? null,
+    commentsCount: item.commentsCount ?? null,
+    hashtags: Array.isArray(item.hashtags) ? item.hashtags : [],
+    transcript: firstMedia?.transcript ?? null,
+    onScreenText: Array.isArray(firstMedia?.onScreenText)
+      ? firstMedia.onScreenText.slice(0, 12)
+      : [],
+    visualTags: Array.isArray(firstMedia?.tags)
+      ? firstMedia.tags
+          .map((t) =>
+            typeof t === 'string'
+              ? t
+              : t?.profileHandle
+                ? `@${t.profileHandle}`
+                : t?.label || t?.name || '',
+          )
+          .filter(Boolean)
+          .slice(0, 12)
+      : [],
+    locationName: item.locationName ?? null,
+    locationCity: item.locationCity ?? null,
+    locationCompleteAddress: item.locationCompleteAddress ?? null,
+    latitude,
+    longitude,
+  };
+}
+
+async function handleOrianeReel(req, res) {
+  if (!ORIANE_API_KEY) {
+    return sendJson(res, 503, {
+      ok: false,
+      reason: 'not_configured',
+      message: 'ORIANE_API_KEY is not configured on the server.',
+    });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, 400, { ok: false, error: err.message });
+  }
+
+  const ref = extractReelRef(body.url);
+  if (!ref) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'Invalid Instagram or TikTok reel/video URL.',
+    });
+  }
+
+  try {
+    // 1. Check Oriane's index first (fast, no acquisition wait)
+    const searchRes = await orianePost(
+      '/rest/contents/search?projection=full&limit=1',
+      {
+        operator: 'and',
+        filters: {
+          platformId: {
+            includes: [
+              { platform: ref.platform, platformId: ref.platformId },
+            ],
+          },
+        },
+      },
+    );
+
+    const searchHit = searchRes.ok
+      ? searchRes.json?.data?.results?.[0]
+      : null;
+    if (searchHit) {
+      return sendJson(res, 200, {
+        ok: true,
+        data: normalizeOrianeResult(searchHit, 'oriane_search'),
+      });
+    }
+
+    // 2. Fallback: live acquire from Instagram/TikTok via Oriane
+    const acquireRes = await orianePost(
+      '/rest/contents/acquire?projection=full&limit=1',
+      {
+        filters: {
+          platformId: {
+            includes: [
+              { platform: ref.platform, platformId: ref.platformId },
+            ],
+          },
+        },
+      },
+    );
+
+    const acquireHit = acquireRes.ok
+      ? acquireRes.json?.data?.results?.[0]
+      : null;
+    if (acquireHit) {
+      return sendJson(res, 200, {
+        ok: true,
+        data: normalizeOrianeResult(acquireHit, 'oriane_acquire'),
+      });
+    }
+
+    const failure = acquireRes.json?.data?.failures?.[0] ?? null;
+    return sendJson(res, 200, {
+      ok: false,
+      reason: 'not_indexed',
+      platform: ref.platform,
+      url: ref.url,
+      detail: failure?.error?.message || 'Reel could not be fetched from Oriane.',
+    });
+  } catch (err) {
+    return sendJson(res, 502, {
+      ok: false,
+      reason: 'upstream_error',
+      message: err instanceof Error ? err.message : 'Oriane request failed',
+    });
+  }
+}
+
+function proxyToMetro(req, res) {
+  const proxyReq = http.request(
+    {
+      hostname: METRO_HOST,
+      port: METRO_PORT,
+      path: req.url,
+      method: req.method,
+      headers: {
+        ...req.headers,
+        host: `${METRO_HOST}:${METRO_PORT}`,
+      },
+    },
+    (proxyRes) => {
+      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+      proxyRes.pipe(res);
+    },
+  );
+  proxyReq.on('error', () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain' });
+    }
+    res.end('Metro dev server is starting...');
+  });
+  req.pipe(proxyReq);
+}
+
+const server = http.createServer((req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+
+  if (req.method === 'GET' && urlPath === '/api/health') {
+    return sendJson(res, 200, {
+      ok: true,
+      orianeConfigured: Boolean(ORIANE_API_KEY),
+    });
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/oriane/reel') {
+    handleOrianeReel(req, res);
+    return;
+  }
+
+  proxyToMetro(req, res);
+});
+
+// Forward WebSocket upgrades (Expo Metro HMR)
+server.on('upgrade', (req, socket, head) => {
+  const upstream = net.connect(METRO_PORT, METRO_HOST, () => {
+    upstream.write(
+      `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
+        Object.entries(req.headers)
+          .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
+          .join('\r\n') +
+        '\r\n\r\n',
+    );
+    if (head.length > 0) upstream.write(head);
+    upstream.pipe(socket);
+    socket.pipe(upstream);
+  });
+  upstream.on('error', () => socket.destroy());
+});
+
+server.listen(LISTEN_PORT, '0.0.0.0', () => {
+  console.log(
+    `[seer-proxy] Listening on http://0.0.0.0:${LISTEN_PORT} -> Metro:${METRO_PORT} (Oriane ${ORIANE_API_KEY ? 'LIVE' : 'UNCONFIGURED'})`,
+  );
+});
