@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import {
   OrianeMetadata,
   PlaceKind,
@@ -476,6 +478,24 @@ export type ProcessReelResult =
       message?: string;
     };
 
+function getOrianeApiUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (configured) {
+    return `${configured.replace(/\/+$/, '')}/api/oriane/reel`;
+  }
+  if (Platform.OS === 'web') {
+    return '/api/oriane/reel';
+  }
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    if (host) {
+      return `http://${host}:8081/api/oriane/reel`;
+    }
+  }
+  return 'http://localhost:8081/api/oriane/reel';
+}
+
 /**
  * Live Oriane -> Classifier -> Enrichment pipeline via server-side /api/oriane/reel proxy.
  */
@@ -487,7 +507,7 @@ export async function processReelUrl(
   onStep('oriane');
 
   try {
-    const response = await fetch('/api/oriane/reel', {
+    const response = await fetch(getOrianeApiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
