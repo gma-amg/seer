@@ -222,7 +222,13 @@ function normalizeOrianeResult(item, source) {
     platformType: item.platformType ?? null,
     profileHandle: item.profileHandle ? `@${item.profileHandle}` : '@unknown',
     profileDisplayName: item.profileDisplayName ?? null,
+    profilePictureUrl: item.profilePictureUrl ?? null,
+    profileVerified: Boolean(item.profileVerified),
     profileFollowersCount: item.profileFollowersCount ?? null,
+    durationSeconds:
+      typeof firstMedia?.duration === 'number'
+        ? Math.round(firstMedia.duration)
+        : null,
     title: item.title ?? null,
     caption: item.caption ?? null,
     thumbnailMediaUrl: item.thumbnailMediaUrl ?? null,
@@ -231,6 +237,18 @@ function normalizeOrianeResult(item, source) {
     likesCount: item.likesCount ?? null,
     commentsCount: item.commentsCount ?? null,
     hashtags: Array.isArray(item.hashtags) ? item.hashtags : [],
+    mentions: Array.isArray(item.mentions)
+      ? item.mentions
+          .map((m) =>
+            typeof m === 'string'
+              ? m
+              : m?.profileHandle
+                ? `@${m.profileHandle}`
+                : '',
+          )
+          .filter(Boolean)
+          .slice(0, 10)
+      : [],
     transcript: firstMedia?.transcript ?? null,
     onScreenText: Array.isArray(firstMedia?.onScreenText)
       ? firstMedia.onScreenText.slice(0, 12)
