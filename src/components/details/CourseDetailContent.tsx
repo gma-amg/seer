@@ -98,7 +98,13 @@ export function CourseDetailContent({
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Courses & Certificates</Text>
-        {details.courses.map((course, idx) => {
+        {details.courses.length === 0 ? (
+          <Text style={styles.meta}>
+            No structured course links were extracted from this reel yet. Check
+            the caption or transcript below for mentioned programs.
+          </Text>
+        ) : (
+          details.courses.map((course, idx) => {
           const isDone = Boolean(completedCourses[course.title]);
           return (
             <View key={`${idx}-${course.title}`} style={styles.courseCard}>
@@ -172,7 +178,8 @@ export function CourseDetailContent({
               </Pressable>
             </View>
           );
-        })}
+        })
+        )}
       </View>
     </>
   );
