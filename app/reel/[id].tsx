@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CategoryBadge } from '@/components/CategoryBadge';
+import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
 import { tokens } from '@/theme/tokens';
@@ -33,7 +34,10 @@ export default function ReelDetailPlaceholderScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+    >
       <View style={styles.card}>
         <CategoryBadge category={reel.category} />
         <Text style={styles.title}>{reel.title}</Text>
@@ -44,15 +48,26 @@ export default function ReelDetailPlaceholderScreen() {
           Next up for this category: {SCREEN_BY_CATEGORY[reel.category]}.
         </Text>
       </View>
-    </View>
+
+      {reel.orianeData ? (
+        <OrianeDataPreview
+          data={reel.orianeData}
+          creatorHandle={reel.creatorHandle}
+        />
+      ) : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
-    padding: tokens.spacing.lg,
     backgroundColor: tokens.colors.background,
+  },
+  container: {
+    padding: tokens.spacing.lg,
+    paddingBottom: tokens.spacing.xxl,
+    gap: tokens.spacing.md,
   },
   card: {
     backgroundColor: tokens.colors.surface,

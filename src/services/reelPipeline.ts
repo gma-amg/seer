@@ -1,4 +1,12 @@
-import { ReelCategory, ReelItem, ReelPlatform } from '@/types/reel';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import {
+  OrianeMetadata,
+  PlaceKind,
+  ReelCategory,
+  ReelItem,
+  ReelPlatform,
+} from '@/types/reel';
 
 export type PipelineStep = 'oriane' | 'classify' | 'enrich' | 'done';
 
@@ -10,27 +18,27 @@ export interface SampleReelOption {
 
 export const SAMPLE_DEMO_URLS: SampleReelOption[] = [
   {
-    label: 'Matcha Tiramisu Recipe',
-    badge: 'Recipe',
-    url: 'https://www.instagram.com/reel/C9matchaTiramisuDXB/',
+    label: 'Bakerist UAE — Dubai Restaurant (Live Oriane)',
+    badge: 'Live Place',
+    url: 'https://www.instagram.com/reel/Dgzcz48tFUn/',
   },
   {
-    label: 'UX & Figma Free Courses',
-    badge: 'Courses',
-    url: 'https://www.tiktok.com/@designpathuae/video/741002938471',
+    label: 'Jolly Chili Food Opening (Live Oriane)',
+    badge: 'Live Food',
+    url: 'https://www.instagram.com/reel/Dgzys_FSm9J/',
   },
   {
-    label: '3Fils Harbour Restaurant',
-    badge: 'Place',
-    url: 'https://www.instagram.com/reel/C9threeFilsJumeirah/',
+    label: 'Thailand Tour & Day Trip (Live Oriane)',
+    badge: 'Live Trip',
+    url: 'https://www.instagram.com/reel/DgzWjImAa0q/',
   },
   {
-    label: 'Hatta Mountain Day Trip',
-    badge: 'Itinerary',
-    url: 'https://www.tiktok.com/@uaeroadtrips/video/741008812345',
+    label: 'Video w/ On-Screen Text (Live Oriane)',
+    badge: 'Live OCR',
+    url: 'https://www.instagram.com/reel/Dg0We6VANAt/',
   },
   {
-    label: 'Brand-new Reel (Not Indexed)',
+    label: 'Unavailable / Private Reel (Fallback)',
     badge: 'Fallback',
     url: 'https://www.instagram.com/reel/C9brandNewPrivate00/',
   },
@@ -48,7 +56,11 @@ export function detectPlatform(rawUrl: string): ReelPlatform | null {
     return null;
   }
   const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
-  if (host === 'instagram.com' || host === 'instagr.am' || host.endsWith('.instagram.com')) {
+  if (
+    host === 'instagram.com' ||
+    host === 'instagr.am' ||
+    host.endsWith('.instagram.com')
+  ) {
     return 'instagram';
   }
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
@@ -73,7 +85,11 @@ export function extractReelIdentifier(
   const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
   const segments = parsed.pathname.split('/').filter(Boolean);
 
-  if (host === 'instagram.com' || host === 'instagr.am' || host.endsWith('.instagram.com')) {
+  if (
+    host === 'instagram.com' ||
+    host === 'instagr.am' ||
+    host.endsWith('.instagram.com')
+  ) {
     const typeIdx = segments.findIndex((s) =>
       ['reel', 'reels', 'p', 'tv'].includes(s.toLowerCase()),
     );
@@ -84,11 +100,18 @@ export function extractReelIdentifier(
         url: parsed.toString(),
       };
     }
+    const shareIdx = segments.findIndex((s) => s.toLowerCase() === 'share');
+    if (shareIdx !== -1 && segments[shareIdx + 1]) {
+      return {
+        platform: 'instagram',
+        platformId: segments[shareIdx + 2] || segments[shareIdx + 1],
+        url: parsed.toString(),
+      };
+    }
     return null;
   }
 
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
-    // Standard: /@handle/video/740192837465 or /@handle/photo/740192837465
     const videoIdx = segments.findIndex((s) =>
       ['video', 'photo', 'v'].includes(s.toLowerCase()),
     );
@@ -99,7 +122,6 @@ export function extractReelIdentifier(
         url: parsed.toString(),
       };
     }
-    // Short links: vm.tiktok.com/<code>, vt.tiktok.com/<code>, tiktok.com/t/<code>
     if ((host === 'vm.tiktok.com' || host === 'vt.tiktok.com') && segments[0]) {
       return {
         platform: 'tiktok',
@@ -134,7 +156,7 @@ export function validateReelUrl(
     return {
       valid: false,
       error:
-        'Paste a specific Instagram reel/post link (/reel/ or /p/) or TikTok video link (/video/).',
+        'Paste a specific Instagram reel/post/share link or TikTok video link.',
     };
   }
   return {
@@ -145,23 +167,343 @@ export function validateReelUrl(
   };
 }
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+interface OrianeApiPayload {
+  orianeId: string | null;
+  source: 'oriane_search' | 'oriane_acquire';
+  platform: ReelPlatform;
+  platformId: string;
+  platformType: string | null;
+  profileHandle: string;
+  profileDisplayName: string | null;
+  profileFollowersCount: number | null;
+  title: string | null;
+  caption: string | null;
+  thumbnailMediaUrl: string | null;
+  publishedAt: string | null;
+  viewsCount: number | null;
+  likesCount: number | null;
+  commentsCount: number | null;
+  hashtags: string[];
+  transcript: string | null;
+  onScreenText: string[];
+  visualTags: string[];
+  locationName: string | null;
+  locationCity: string | null;
+  locationCompleteAddress: string | null;
+  latitude?: number;
+  longitude?: number;
+}
+
+function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
+  const corpus = [
+    data.title ?? '',
+    data.caption ?? '',
+    data.transcript ?? '',
+    ...data.onScreenText,
+    ...data.hashtags,
+    ...data.visualTags,
+    data.locationName ?? '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const score = {
+    recipe: 0,
+    course: 0,
+    place: 0,
+    itinerary: 0,
+  };
+
+  const recipeWords = [
+    'recipe',
+    'ingredients',
+    'tablespoon',
+    'tbsp',
+    'tsp',
+    'bake',
+    'cook',
+    'simmer',
+    'saute',
+    'preheat',
+    'pasta',
+    'salad',
+    'homemade',
+    'meal prep',
+  ];
+  const courseWords = [
+    'course',
+    'certificate',
+    'certification',
+    'coursera',
+    'udemy',
+    'bootcamp',
+    'tutorial',
+    'learn ',
+    'skill',
+    'roadmap',
+    'free guide',
+    'workshop',
+  ];
+  const itineraryWords = [
+    'itinerary',
+    'day trip',
+    'day 1',
+    'day 2',
+    'weekend guide',
+    'travel tour',
+    'tour planner',
+    'things to do',
+    'spots to visit',
+    'bucket list',
+    'road trip',
+  ];
+  const placeWords = [
+    'restaurant',
+    'cafe',
+    'bistro',
+    'hotel',
+    'resort',
+    'staycation',
+    'wheretoeat',
+    'menu',
+    'brunch',
+    'dinner',
+    'coffee',
+    'opening',
+    'dubairestaurant',
+    'bakery',
+    'rooftop',
+  ];
+
+  const hasWord = (word: string) =>
+    new RegExp(
+      `(^|[^a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`,
+      'i',
+    ).test(corpus);
+
+  for (const w of recipeWords) if (hasWord(w)) score.recipe += 2;
+  for (const w of courseWords) if (hasWord(w)) score.course += 2;
+  for (const w of itineraryWords) if (hasWord(w)) score.itinerary += 2;
+  for (const w of placeWords) if (hasWord(w)) score.place += 2;
+  if (data.locationName || data.locationCity) score.place += 2;
+
+  const ranked = (
+    Object.entries(score) as [ReelCategory, number][]
+  ).sort((a, b) => b[1] - a[1]);
+
+  if (ranked[0][1] > 0) return ranked[0][0];
+  return 'place';
+}
+
+function buildTitleFromOriane(data: OrianeApiPayload): string {
+  if (data.title && data.title.trim()) return data.title.trim();
+  const firstLine = (data.caption || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (firstLine) {
+    return firstLine.length > 72 ? `${firstLine.slice(0, 69)}...` : firstLine;
+  }
+  if (data.onScreenText[0]) {
+    const clean = data.onScreenText[0].replace(/\s+/g, ' ').trim();
+    return clean.length > 72 ? `${clean.slice(0, 69)}...` : clean;
+  }
+  return `Reel by ${data.profileHandle}`;
+}
+
+function buildSummaryFromOriane(data: OrianeApiPayload): string {
+  const raw = (data.caption || data.transcript || data.onScreenText.join(' · ') || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return `Fetched live from Oriane (${data.profileHandle}).`;
+  return raw.length > 150 ? `${raw.slice(0, 147)}...` : raw;
+}
+
+function buildReelFromOriane(
+  data: OrianeApiPayload,
+  url: string,
+): ReelItem {
+  const category = classifyFromOriane(data);
+  const title = buildTitleFromOriane(data);
+  const summary = buildSummaryFromOriane(data);
+  const id = `reel-oriane-${Date.now()}`;
+  const savedAt = new Date().toISOString();
+
+  const orianeData: OrianeMetadata = {
+    orianeId: data.orianeId,
+    source: data.source,
+    platformId: data.platformId,
+    platformType: data.platformType,
+    profileDisplayName: data.profileDisplayName,
+    profileFollowersCount: data.profileFollowersCount,
+    caption: data.caption,
+    thumbnailMediaUrl: data.thumbnailMediaUrl,
+    publishedAt: data.publishedAt,
+    viewsCount: data.viewsCount,
+    likesCount: data.likesCount,
+    commentsCount: data.commentsCount,
+    hashtags: data.hashtags,
+    transcript: data.transcript,
+    onScreenText: data.onScreenText,
+    visualTags: data.visualTags,
+    locationName: data.locationName,
+    locationCity: data.locationCity,
+    locationCompleteAddress: data.locationCompleteAddress,
+  };
+
+  if (category === 'recipe') {
+    const lines = (data.caption || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 2 && !l.startsWith('#'))
+      .slice(0, 5);
+    return {
+      id,
+      title,
+      summary,
+      category,
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: `Oriane Live · Recipe`,
+      orianeData,
+      details: {
+        kind: 'recipe',
+        prepMinutes: 20,
+        servings: 2,
+        estimatedTotalAed: 0,
+        ingredients: [],
+        steps: lines.length > 0 ? lines : [summary],
+      },
+    };
+  }
+
+  if (category === 'course') {
+    return {
+      id,
+      title,
+      summary,
+      category,
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: `Oriane Live · Courses`,
+      orianeData,
+      details: {
+        kind: 'course',
+        topic: data.hashtags[0] || 'Skills & Courses',
+        courses: [],
+        keyTakeaways: [summary],
+      },
+    };
+  }
+
+  if (category === 'itinerary') {
+    const destination = data.locationCity || data.locationName || 'Travel Plan';
+    return {
+      id,
+      title,
+      summary,
+      category,
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: `Oriane Live · ${destination}`,
+      orianeData,
+      details: {
+        kind: 'itinerary',
+        destination,
+        daysCount: 1,
+        estimatedBudgetAed: 0,
+        stops: [
+          {
+            id: `stop-${Date.now()}`,
+            day: 1,
+            timeSlot: 'Stop 1',
+            title: data.locationName || title,
+            area: data.locationCity || 'Extracted from reel',
+            note: summary,
+            estimatedAed: 0,
+            latitude: data.latitude,
+            longitude: data.longitude,
+          },
+        ],
+      },
+    };
+  }
+
+  const lower = `${title} ${summary}`.toLowerCase();
+  const placeKind: PlaceKind =
+    lower.includes('hotel') || lower.includes('resort') || lower.includes('stay')
+      ? 'hotel'
+      : 'restaurant';
+  const placeName = data.locationName || title;
+  const city = data.locationCity || 'Dubai';
+  const area = data.locationCompleteAddress || city;
+
+  return {
+    id,
+    title,
+    summary,
+    category: 'place',
+    platform: data.platform,
+    creatorHandle: data.profileHandle,
+    sourceUrl: url,
+    savedAt,
+    orianeIndexed: true,
+    highlightMeta: `Oriane Live · ${placeKind === 'hotel' ? 'Hotel' : 'Restaurant'}`,
+    orianeData,
+    details: {
+      kind: 'place',
+      placeKind,
+      placeName,
+      area,
+      city,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(
+        `${placeName} ${city}`,
+      )}`,
+    },
+  };
 }
 
 export type ProcessReelResult =
   | { ok: true; reel: ReelItem }
   | {
       ok: false;
-      reason: 'not_indexed';
+      reason: 'not_indexed' | 'error';
       platform: ReelPlatform;
       url: string;
+      message?: string;
     };
 
+function getOrianeApiUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (configured) {
+    return `${configured.replace(/\/+$/, '')}/api/oriane/reel`;
+  }
+  if (Platform.OS === 'web') {
+    return '/api/oriane/reel';
+  }
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    if (host) {
+      return `http://${host}:8081/api/oriane/reel`;
+    }
+  }
+  return 'http://localhost:8081/api/oriane/reel';
+}
+
 /**
- * Simulated Oriane -> Classifier -> Enrichment pipeline.
- * Swap the body of each step with live Oriane REST API (`connect.oriane.xyz`)
- * + LLM extraction + Supabase insert without touching any screen UI.
+ * Live Oriane -> Classifier -> Enrichment pipeline via server-side /api/oriane/reel proxy.
  */
 export async function processReelUrl(
   url: string,
@@ -169,250 +511,53 @@ export async function processReelUrl(
   onStep: (step: PipelineStep) => void,
 ): Promise<ProcessReelResult> {
   onStep('oriane');
-  await delay(550);
 
-  const lower = url.toLowerCase();
-  if (lower.includes('brandnew') || lower.includes('private') || lower.includes('unindexed')) {
-    return { ok: false, reason: 'not_indexed', platform, url };
-  }
+  try {
+    const response = await fetch(getOrianeApiUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
 
-  onStep('classify');
-  await delay(500);
+    const payload = await response.json();
 
-  onStep('enrich');
-  await delay(550);
-
-  const id = `reel-${Date.now()}`;
-  const savedAt = new Date().toISOString();
-
-  if (lower.includes('matcha') || lower.includes('recipe') || lower.includes('cook')) {
-    onStep('done');
-    return {
-      ok: true,
-      reel: {
-        id,
-        title: 'No-Bake Matcha Tiramisu',
-        summary:
-          'Ceremonial matcha soaked ladyfingers layered with whipped mascarpone cream.',
-        category: 'recipe',
+    if (!payload.ok) {
+      if (payload.reason === 'not_indexed') {
+        return {
+          ok: false,
+          reason: 'not_indexed',
+          platform,
+          url,
+          message: payload.detail,
+        };
+      }
+      return {
+        ok: false,
+        reason: 'error',
         platform,
-        creatorHandle: '@uaebakes',
-        sourceUrl: url,
-        savedAt,
-        orianeIndexed: true,
-        highlightMeta: '4 ingredients · ~AED 74',
-        details: {
-          kind: 'recipe',
-          prepMinutes: 20,
-          servings: 4,
-          estimatedTotalAed: 74,
-          ingredients: [
-            {
-              name: 'Mascarpone cheese',
-              quantity: '250g',
-              estimatedAed: 26,
-              deliveryLinks: [
-                {
-                  app: 'Talabat',
-                  estimatedAed: 26,
-                  url: 'https://www.talabat.com/uae/search?q=mascarpone',
-                },
-                {
-                  app: 'Instashop',
-                  estimatedAed: 25,
-                  url: 'https://instashop.com/en-ae/search?q=mascarpone',
-                },
-              ],
-            },
-            {
-              name: 'Ladyfinger biscuits',
-              quantity: '200g',
-              estimatedAed: 14,
-              deliveryLinks: [
-                {
-                  app: 'Noon Minutes',
-                  estimatedAed: 14,
-                  url: 'https://www.noon.com/uae-en/search/?q=ladyfingers',
-                },
-              ],
-            },
-            {
-              name: 'Matcha powder',
-              quantity: '2 tbsp',
-              estimatedAed: 22,
-              deliveryLinks: [
-                {
-                  app: 'Careem Quik',
-                  estimatedAed: 22,
-                  url: 'https://www.careem.com/',
-                },
-              ],
-            },
-            {
-              name: 'Whipping cream',
-              quantity: '200ml',
-              estimatedAed: 12,
-              deliveryLinks: [
-                {
-                  app: 'Noon Minutes',
-                  estimatedAed: 12,
-                  url: 'https://www.noon.com/uae-en/search/?q=whipping+cream',
-                },
-              ],
-            },
-          ],
-          steps: [
-            'Whisk matcha powder with warm water until smooth and frothy.',
-            'Beat mascarpone, whipping cream, and sugar to soft peaks.',
-            'Dip ladyfingers briefly in matcha and layer with cream.',
-            'Chill 3 hours and dust with matcha before serving.',
-          ],
-        },
-      },
-    };
-  }
+        url,
+        message: payload.message || payload.error || 'Oriane lookup failed.',
+      };
+    }
 
-  if (lower.includes('design') || lower.includes('course') || lower.includes('cert') || lower.includes('skill')) {
+    onStep('classify');
+    const reel = buildReelFromOriane(payload.data as OrianeApiPayload, url);
+
+    onStep('enrich');
     onStep('done');
+    return { ok: true, reel };
+  } catch (err) {
     return {
-      ok: true,
-      reel: {
-        id,
-        title: 'Free UX Design & Figma Starter Track',
-        summary:
-          'Curated beginner path covering Figma auto-layout, mobile wireframing, and UX case studies.',
-        category: 'course',
-        platform,
-        creatorHandle: '@designpathuae',
-        sourceUrl: url,
-        savedAt,
-        orianeIndexed: true,
-        highlightMeta: '2 courses · Free – AED 145',
-        details: {
-          kind: 'course',
-          topic: 'UI/UX & Product Design',
-          courses: [
-            {
-              title: 'Figma for Beginners',
-              provider: 'Figma Learn',
-              audience: 'New designers & founders wireframing apps',
-              duration: '3 hours',
-              costLabel: 'Free',
-              url: 'https://help.figma.com/hc/en-us/sections/4405269443991-Figma-for-beginners-tutorial-4-parts',
-            },
-            {
-              title: 'Google UX Design Professional Certificate',
-              provider: 'Coursera',
-              audience: 'Career switchers building a full portfolio',
-              duration: '6 months (flexible)',
-              costLabel: '~AED 145/month',
-              url: 'https://www.coursera.org/professional-certificates/google-ux-design',
-            },
-          ],
-          keyTakeaways: [
-            'Practice recreating 3 mobile app screens in Figma first.',
-            'Focus on spacing systems and reusable tokens.',
-          ],
-        },
-      },
-    };
-  }
-
-  if (lower.includes('hatta') || lower.includes('roadtrip') || lower.includes('itinerary') || lower.includes('trip')) {
-    onStep('done');
-    return {
-      ok: true,
-      reel: {
-        id,
-        title: 'Hatta Mountain & Kayak Day Trip',
-        summary:
-          'Early drive from Dubai for Hatta Dam kayaking, Wadi Hub zipline, and sunset coffee.',
-        category: 'itinerary',
-        platform,
-        creatorHandle: '@uaeroadtrips',
-        sourceUrl: url,
-        savedAt,
-        orianeIndexed: true,
-        highlightMeta: '1 day · 3 stops · ~AED 260',
-        details: {
-          kind: 'itinerary',
-          destination: 'Hatta, UAE',
-          daysCount: 1,
-          estimatedBudgetAed: 260,
-          stops: [
-            {
-              id: 'hatta-1',
-              day: 1,
-              timeSlot: '08:30 AM',
-              title: 'Hatta Kayak at Hatta Dam',
-              area: 'Hatta Dam',
-              note: 'Single or double kayak rental on turquoise water',
-              estimatedAed: 120,
-              latitude: 24.7879,
-              longitude: 56.1157,
-            },
-            {
-              id: 'hatta-2',
-              day: 1,
-              timeSlot: '12:00 PM',
-              title: 'Hatta Wadi Hub & Lunch',
-              area: 'Hatta Wadi Hub',
-              note: 'Mountain trails & food trucks',
-              estimatedAed: 95,
-              latitude: 24.8012,
-              longitude: 56.1265,
-            },
-            {
-              id: 'hatta-3',
-              day: 1,
-              timeSlot: '04:30 PM',
-              title: 'Al Hajar Sunset Viewpoint Coffee',
-              area: 'Hatta Heritage Area',
-              note: 'Golden hour coffee before driving back',
-              estimatedAed: 45,
-              latitude: 24.8048,
-              longitude: 56.1219,
-            },
-          ],
-        },
-      },
-    };
-  }
-
-  // Default to a Place (Restaurant) reel so any pasted URL produces a rich card + Vault map pin
-  onStep('done');
-  return {
-    ok: true,
-    reel: {
-      id,
-      title: '3Fils — Jumeirah Fishing Harbour',
-      summary:
-        'Harbourside modern Asian dining known for indomie, wagyu overload, and dragon sushi.',
-      category: 'place',
+      ok: false,
+      reason: 'error',
       platform,
-      creatorHandle: '@dubaieatsguide',
-      sourceUrl: url,
-      savedAt,
-      orianeIndexed: true,
-      highlightMeta: 'Restaurant · ~AED 210/person',
-      details: {
-        kind: 'place',
-        placeKind: 'restaurant',
-        placeName: '3Fils',
-        area: 'Jumeirah Fishing Harbour',
-        city: 'Dubai',
-        latitude: 25.2116,
-        longitude: 55.2494,
-        googleMapsUrl: 'https://maps.google.com/?q=3Fils+Dubai',
-        averageSpendAed: 210,
-        menuHighlights: [
-          { item: 'Indomie with Smoked Eel', priceAed: 52 },
-          { item: 'Wagyu Overload', priceAed: 98 },
-          { item: 'African Powerhouse Dessert', priceAed: 44 },
-        ],
-      },
-    },
-  };
+      url,
+      message:
+        err instanceof Error
+          ? err.message
+          : 'Could not reach the Oriane API proxy.',
+    };
+  }
 }
 
 export function createFallbackReel(input: {

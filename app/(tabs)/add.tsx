@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { ReelCard } from '@/components/ReelCard';
 import { useReelsStore } from '@/context/ReelsContext';
 import {
@@ -97,6 +98,9 @@ export default function AddReelScreen() {
       addReel(result.reel);
       setMode({ kind: 'success', reel: result.reel });
       setUrl('');
+    } else if (result.reason === 'error') {
+      setValidationError(result.message ?? 'Oriane API request failed.');
+      setMode({ kind: 'idle' });
     } else {
       setFallbackTitle('');
       setFallbackNotes('');
@@ -340,6 +344,13 @@ export default function AddReelScreen() {
               reel={mode.reel}
               onPress={(item) => router.push(`/reel/${item.id}`)}
             />
+
+            {mode.reel.orianeData ? (
+              <OrianeDataPreview
+                data={mode.reel.orianeData}
+                creatorHandle={mode.reel.creatorHandle}
+              />
+            ) : null}
 
             <View style={styles.actionRow}>
               <Pressable
