@@ -18,6 +18,16 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
+            name="folder/[category]"
+            options={{
+              headerShown: true,
+              headerTitle: 'Folder',
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: tokens.colors.surface },
+              headerTintColor: tokens.colors.textPrimary,
+            }}
+          />
+          <Stack.Screen
             name="reel/[id]"
             options={{
               headerShown: true,

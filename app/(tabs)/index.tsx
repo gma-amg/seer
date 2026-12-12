@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   FlatList,
   Pressable,
@@ -11,19 +11,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CategoryFolderCard } from '@/components/CategoryFolderCard';
 import { ReelCard } from '@/components/ReelCard';
 import { StateView } from '@/components/StateView';
 import { useReels } from '@/hooks/useReels';
 import { tokens } from '@/theme/tokens';
-import { CATEGORY_FILTER_OPTIONS, ReelItem } from '@/types/reel';
+import { ReelCategory, ReelItem } from '@/types/reel';
+
+const FOLDER_ORDER: ReelCategory[] = ['recipe', 'course', 'place', 'itinerary'];
 
 export default function VaultScreen() {
   const router = useRouter();
   const {
+    reels,
     filteredReels,
     categoryCounts,
-    categoryFilter,
-    setCategoryFilter,
     searchQuery,
     setSearchQuery,
     status,
@@ -32,19 +34,34 @@ export default function VaultScreen() {
     retry,
   } = useReels();
 
+  const isSearching = searchQuery.trim().length > 0;
+
+  const latestByCategory = useMemo(() => {
+    const map: Partial<Record<ReelCategory, string>> = {};
+    for (const reel of reels) {
+      if (!map[reel.category]) {
+        map[reel.category] = reel.title;
+      }
+    }
+    return map;
+  }, [reels]);
+
+  const handleOpenFolder = (category: ReelCategory) => {
+    router.push(`/folder/${category}`);
+  };
+
   const handleOpenReel = (reel: ReelItem) => {
     router.push(`/reel/${reel.id}`);
   };
-
-  const hasActiveFilters =
-    categoryFilter !== 'all' || searchQuery.trim().length > 0;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
         <View>
           <Text style={styles.brandTitle}>Seer</Text>
-          <Text style={styles.subtitle}>Saved reels · UAE (AED)</Text>
+          <Text style={styles.subtitle}>
+            Vault · {reels.length} saved · UAE (AED)
+          </Text>
         </View>
         <Pressable
           onPress={() => router.push('/add')}
@@ -70,14 +87,14 @@ export default function VaultScreen() {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search recipes, courses, places, itineraries..."
+            placeholder="Search all saved reels..."
             placeholderTextColor={tokens.colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
             autoCapitalize="none"
             autoCorrect={false}
           />
-          {searchQuery.length > 0 && (
+          {isSearching && (
             <Pressable
               onPress={() => setSearchQuery('')}
               hitSlop={8}
@@ -91,32 +108,6 @@ export default function VaultScreen() {
             </Pressable>
           )}
         </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsRow}
-        >
-          {CATEGORY_FILTER_OPTIONS.map((option) => {
-            const active = categoryFilter === option.key;
-            const count = categoryCounts[option.key];
-            return (
-              <Pressable
-                key={option.key}
-                onPress={() => setCategoryFilter(option.key)}
-                style={[styles.chip, active && styles.chipActive]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[styles.chipText, active && styles.chipTextActive]}
-                >
-                  {option.label} ({count})
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </View>
 
       {status === 'loading' ? (
@@ -124,48 +115,77 @@ export default function VaultScreen() {
           <StateView
             variant="loading"
             title="Loading your vault..."
-            description="Fetching saved reels and structured cards."
+            description="Fetching saved reels and folders."
           />
         </View>
       ) : status === 'error' ? (
         <View style={styles.stateWrapper}>
           <StateView
             variant="error"
-            title="Could not load reels"
+            title="Could not load vault"
             description={errorMessage ?? 'Please try again in a moment.'}
             actionLabel="Retry"
             onAction={retry}
           />
         </View>
-      ) : (
+      ) : isSearching ? (
         <FlatList
           data={filteredReels}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ListHeaderComponent={
+            <Text style={styles.sectionLabel}>
+              Search results ({filteredReels.length})
+            </Text>
+          }
           renderItem={({ item }) => (
             <ReelCard reel={item} onPress={handleOpenReel} />
           )}
           ListEmptyComponent={
             <StateView
               variant="empty"
-              title={
-                hasActiveFilters
-                  ? 'No matching reels'
-                  : 'Your vault is empty'
-              }
-              description={
-                hasActiveFilters
-                  ? 'Try clearing your search or switching categories.'
-                  : 'Paste an Instagram or TikTok reel to extract recipes, courses, places, or itineraries.'
-              }
-              actionLabel={hasActiveFilters ? 'Clear filters' : 'Add first reel'}
-              onAction={
-                hasActiveFilters ? clearFilters : () => router.push('/add')
-              }
+              title="No matching reels"
+              description="Try a different keyword or browse your category folders."
+              actionLabel="Clear search"
+              onAction={clearFilters}
             />
           }
         />
+      ) : (
+        <ScrollView contentContainerStyle={styles.folderScrollContent}>
+          <Text style={styles.sectionLabel}>Folders</Text>
+          <View style={styles.folderGrid}>
+            <View style={styles.folderRow}>
+              <CategoryFolderCard
+                category={FOLDER_ORDER[0]}
+                count={categoryCounts[FOLDER_ORDER[0]]}
+                latestTitle={latestByCategory[FOLDER_ORDER[0]]}
+                onPress={handleOpenFolder}
+              />
+              <CategoryFolderCard
+                category={FOLDER_ORDER[1]}
+                count={categoryCounts[FOLDER_ORDER[1]]}
+                latestTitle={latestByCategory[FOLDER_ORDER[1]]}
+                onPress={handleOpenFolder}
+              />
+            </View>
+            <View style={styles.folderRow}>
+              <CategoryFolderCard
+                category={FOLDER_ORDER[2]}
+                count={categoryCounts[FOLDER_ORDER[2]]}
+                latestTitle={latestByCategory[FOLDER_ORDER[2]]}
+                onPress={handleOpenFolder}
+              />
+              <CategoryFolderCard
+                category={FOLDER_ORDER[3]}
+                count={categoryCounts[FOLDER_ORDER[3]]}
+                latestTitle={latestByCategory[FOLDER_ORDER[3]]}
+                onPress={handleOpenFolder}
+              />
+            </View>
+          </View>
+        </ScrollView>
       )}
     </SafeAreaView>
   );
@@ -214,9 +234,7 @@ const styles = StyleSheet.create({
   controls: {
     backgroundColor: tokens.colors.surface,
     paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.md,
-    gap: tokens.spacing.md,
+    paddingVertical: tokens.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: tokens.colors.border,
   },
@@ -237,28 +255,23 @@ const styles = StyleSheet.create({
     color: tokens.colors.textPrimary,
     paddingVertical: 0,
   },
-  chipsRow: {
-    gap: tokens.spacing.sm,
-    paddingRight: tokens.spacing.md,
-  },
-  chip: {
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 6,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-  },
-  chipActive: {
-    backgroundColor: tokens.colors.accent,
-    borderColor: tokens.colors.accent,
-  },
-  chipText: {
+  sectionLabel: {
     ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
+    color: tokens.colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: tokens.spacing.md,
   },
-  chipTextActive: {
-    color: tokens.colors.textOnAccent,
+  folderScrollContent: {
+    padding: tokens.spacing.lg,
+    paddingBottom: tokens.spacing.xxl,
+  },
+  folderGrid: {
+    gap: tokens.spacing.md,
+  },
+  folderRow: {
+    flexDirection: 'row',
+    gap: tokens.spacing.md,
   },
   listContent: {
     padding: tokens.spacing.lg,
