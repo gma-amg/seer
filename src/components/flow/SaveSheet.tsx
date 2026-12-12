@@ -7,7 +7,7 @@ import { EyeE } from '@/components/ui/EyeE';
 import { RisoTile } from '@/components/ui/Riso';
 import { SPRING_EASE, useReduceMotion } from '@/components/ui/Motion';
 import { LineIcon } from '@/components/flow/FlowParts';
-import { previewLink, SAMPLE_LINKS, SaveKind } from '@/services/mockSave';
+import { linkError, previewLink, SAMPLE_LINKS, SaveKind } from '@/services/mockSave';
 import { tokens } from '@/theme/tokens';
 
 const NATIVE = Platform.OS !== 'web';
@@ -22,17 +22,20 @@ const PLATFORM_TAG: Record<SaveKind, { bg: string; ink: string }> = {
 interface SaveSheetProps {
   initialUrl?: string;
   onClose: () => void;
+  /** Starts reading the link (the Reading screen follows it). */
+  onSave: (url: string) => void;
   /** Dev toggle: which sample link the mock pipeline reads. */
   devKind: SaveKind;
   setDevKind: (kind: SaveKind) => void;
 }
 
-export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveSheetProps) {
+export function SaveSheet({ initialUrl, onClose, onSave, devKind, setDevKind }: SaveSheetProps) {
   const router = useRouter();
   const reduce = useReduceMotion();
   const [url, setUrl] = useState(initialUrl?.trim() || SAMPLE_LINKS[devKind].url);
-  const preview = useMemo(() => previewLink(url, devKind), [url, devKind]);
-  const tag = PLATFORM_TAG[preview?.kind ?? devKind];
+  const preview = useMemo(() => previewLink(url), [url]);
+  const error = useMemo(() => linkError(url), [url]);
+  const tag = PLATFORM_TAG[preview?.kind ?? (/tiktok/i.test(url) ? 'trip' : 'recipe')];
 
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -55,8 +58,9 @@ export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveShee
 
   const save = () => {
     if (!preview) return;
+    onSave(preview.url);
     onClose();
-    router.push({ pathname: '/reading', params: { kind: preview.kind, url: preview.url } });
+    router.push('/reading');
   };
 
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [620, 0] });
@@ -110,7 +114,7 @@ export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveShee
           {preview ? (
             <View style={styles.card}>
               <View style={styles.thumb}>
-                <RisoTile art={preview.art} width={74} height={92} />
+                <RisoTile art={preview.kind ? preview.art : 'pending'} width={74} height={92} />
                 <View style={styles.play}>
                   <LineIcon name="play" size={14} width={1} fill={tokens.colors.ink} />
                 </View>
@@ -122,19 +126,17 @@ export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveShee
                     <Circle cx={12} cy={12} r={4} stroke={tag.ink} strokeWidth={2} />
                   </Svg>
                   <Text style={[styles.tagText, { color: tag.ink }]}>
-                    {preview.platform} · {preview.duration}
+                    {preview.duration ? `${preview.platform} · ${preview.duration}` : preview.platform}
                   </Text>
                 </View>
                 <Text style={styles.caption} numberOfLines={2}>
                   “{preview.caption}”
                 </Text>
-                <Text style={styles.meta}>
-                  {preview.creator} · {preview.likes}
-                </Text>
+                <Text style={styles.meta}>{preview.likes ? `${preview.creator} · ${preview.likes}` : preview.creator}</Text>
               </View>
             </View>
           ) : (
-            <Text style={styles.hint}>Works with TikTok, Instagram, YouTube and websites.</Text>
+            <Text style={[styles.hint, error ? styles.hintError : null]}>{error ?? 'Works with Instagram reels and TikToks.'}</Text>
           )}
 
           <View style={styles.explain}>
@@ -165,7 +167,7 @@ export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveShee
           <View style={styles.dev} accessibilityLabel="Developer toggle: sample link">
             <Text style={styles.devLabel}>DEV</Text>
             {(['recipe', 'trip'] as const).map((kind) => {
-              const on = (preview?.kind ?? devKind) === kind;
+              const on = preview?.kind === kind;
               return (
                 <PressScale
                   key={kind}
@@ -255,6 +257,7 @@ const styles = StyleSheet.create({
   caption: { fontFamily: tokens.fonts.uiMedium, fontSize: 15, lineHeight: 20, color: tokens.colors.ink },
   meta: { fontFamily: tokens.fonts.ui, fontSize: 12, lineHeight: 16, color: tokens.colors.muted },
   hint: { fontFamily: tokens.fonts.ui, fontSize: 13, lineHeight: 18, color: tokens.colors.muted, paddingHorizontal: 4 },
+  hintError: { color: tokens.colors.tomato },
   explain: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingHorizontal: 4, paddingTop: 4 },
   explainText: { flex: 1, marginTop: 2, fontFamily: tokens.fonts.ui, fontSize: 14, lineHeight: 20, color: tokens.colors.ink },
   saveTo: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },

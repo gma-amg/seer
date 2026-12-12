@@ -1,18 +1,22 @@
-import React from 'react';
-import { Platform, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { RawSvg } from '@/components/ui/RawSvg';
-import { Arrive } from '@/components/ui/Motion';
-import { BAG_PATH, BAG_SLOTS, INGREDIENT_ART, IngredientArt } from '@/components/flow/art';
+import { SPRING_EASE, useArrive, useReduceMotion } from '@/components/ui/Motion';
+import { BAG_PATH, BAG_SLOTS, INGREDIENT_ART, INGREDIENT_GLOW, IngredientArt } from '@/components/flow/art';
 import { tokens } from '@/theme/tokens';
 
 const WEB = Platform.OS === 'web';
+const NATIVE = !WEB;
 const webOnly = (style: Record<string, unknown>) => (WEB ? (style as ViewStyle) : null);
 
 const MASK = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 210'><path fill-rule='evenodd' d='${BAG_PATH}'/></svg>") center / 100% 100% no-repeat`;
 const FROST = 'linear-gradient(170deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.18) 38%, rgba(255,255,255,0.28) 100%)';
 
-/** Frosted bag body: on web a masked backdrop-blur layer (as in the reference), on native a gradient fill. */
+/**
+ * Frosted bag body: the reference's masked frost gradient. Its 3px backdrop blur is left out:
+ * inside a scroll view Chrome blurs the items far past 3px and the bag reads as empty.
+ */
 function BagBody() {
   if (WEB) {
     return React.createElement('div', {
@@ -22,8 +26,7 @@ function BagBody() {
         WebkitMask: MASK,
         mask: MASK,
         background: FROST,
-        backdropFilter: 'blur(3px) saturate(1.05)',
-        WebkitBackdropFilter: 'blur(3px) saturate(1.05)',
+        pointerEvents: 'none',
       },
     });
   }
@@ -41,23 +44,59 @@ function BagBody() {
   );
 }
 
-/** See-through grocery bag (DESIGN.md 4.5). Ingredients drop in from -70px as they arrive. */
-export function GroceryBag({ items }: { items: IngredientArt[] }) {
-  const has = (k: IngredientArt) => items.includes(k);
+/**
+ * One ingredient falling into the bag. It mounts when its event arrives and drops from
+ * above the opening (spring easing), so it is seen sharp in the air before the frosted
+ * body covers it.
+ */
+function Drop({ art, slot }: { art: IngredientArt; slot: (typeof BAG_SLOTS)[number] }) {
+  const v = useArrive(true, 700, true);
+  const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [-150 - slot.top / 2, 0] });
+  const opacity = v.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
+  const rotate = v.interpolate({ inputRange: [0, 1], outputRange: [`${slot.rotate - 24}deg`, `${slot.rotate}deg`] });
   return (
-    <View style={styles.bag} aria-hidden importantForAccessibility="no-hide-descendants">
-      <Arrive on={has('basil')} from={60} rotate={-10} style={styles.sprig}>
-        <RawSvg markup={INGREDIENT_ART.basil} viewBox="0 0 40 40" width={56} height={56} overflowVisible />
-      </Arrive>
-      {(Object.keys(BAG_SLOTS) as IngredientArt[]).map((k) => {
-        const s = BAG_SLOTS[k];
-        return (
-          <Arrive key={k} on={has(k)} from={-70} rotate={s.rotate} style={{ position: 'absolute', left: s.left, top: s.top, width: s.size, height: s.size }}>
-            <View style={[styles.itemGlow, { backgroundColor: s.glow }, webOnly({ filter: 'blur(18px)' })]} />
-            <RawSvg markup={INGREDIENT_ART[k]} viewBox="0 0 40 40" width={s.size} height={s.size} overflowVisible />
-          </Arrive>
-        );
-      })}
+    <Animated.View style={{ position: 'absolute', left: slot.left, top: slot.top, width: slot.size, height: slot.size, opacity, transform: [{ translateY }, { rotate }] }}>
+      <View style={[styles.itemGlow, { backgroundColor: INGREDIENT_GLOW[art] }, webOnly({ filter: 'blur(18px)' })]} />
+      <RawSvg markup={INGREDIENT_ART[art]} viewBox="0 0 40 40" width={slot.size} height={slot.size} overflowVisible />
+    </Animated.View>
+  );
+}
+
+function Sprig({ art }: { art: IngredientArt }) {
+  const v = useArrive(true, 700, true);
+  const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [60, 0] });
+  return (
+    <Animated.View style={[styles.sprig, { opacity: v, transform: [{ translateY }, { rotate: '-10deg' }] }]}>
+      <RawSvg markup={INGREDIENT_ART[art]} viewBox="0 0 40 40" width={56} height={56} overflowVisible />
+    </Animated.View>
+  );
+}
+
+/** See-through grocery bag (DESIGN.md 4.5). Each ingredient drops in as it arrives and the bag dips to catch it. */
+export function GroceryBag({ items }: { items: IngredientArt[] }) {
+  const reduce = useReduceMotion();
+  const dip = useRef(new Animated.Value(0)).current;
+  const count = items.length;
+  useEffect(() => {
+    if (!count || reduce) return;
+    const anim = Animated.sequence([
+      Animated.delay(330),
+      Animated.timing(dip, { toValue: 1, duration: 120, useNativeDriver: NATIVE }),
+      Animated.timing(dip, { toValue: 0, duration: 380, easing: SPRING_EASE, useNativeDriver: NATIVE }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [count, reduce, dip]);
+  const translateY = dip.interpolate({ inputRange: [0, 1], outputRange: [0, 5] });
+  const scaleY = dip.interpolate({ inputRange: [0, 1], outputRange: [1, 0.975] });
+  const sprig = items.find((a) => a === 'basil' || a === 'leaf');
+
+  return (
+    <Animated.View style={[styles.bag, { transform: [{ translateY }, { scaleY }] }]} aria-hidden importantForAccessibility="no-hide-descendants">
+      {sprig ? <Sprig art={sprig} /> : null}
+      {items.slice(0, BAG_SLOTS.length).map((art, k) => (
+        <Drop key={`${k}-${art}`} art={art} slot={BAG_SLOTS[k]} />
+      ))}
       <View style={[styles.shadow, webOnly({ filter: 'blur(7px)' })]} />
       <BagBody />
       <Svg width={300} height={210} viewBox="0 0 300 210" style={[StyleSheet.absoluteFill, { overflow: 'visible' }]}>
@@ -68,13 +107,13 @@ export function GroceryBag({ items }: { items: IngredientArt[] }) {
         <Path d="M264 82 Q266 140 262 192" fill="none" stroke="rgba(43,33,29,0.08)" strokeWidth={2} strokeLinecap="round" />
         <Path d="M30 196 Q150 202 270 196" fill="none" stroke="rgba(43,33,29,0.07)" strokeWidth={1.5} />
       </Svg>
-      {items.length === 0 ? <Text style={styles.empty}>filling your bag…</Text> : null}
-    </View>
+      {count === 0 ? <Text style={styles.empty}>filling your bag…</Text> : null}
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  bag: { width: 300, height: 210, alignSelf: 'center' },
+  bag: { width: 300, height: 210, alignSelf: 'center', transformOrigin: '50% 100%' },
   sprig: { position: 'absolute', left: 132, top: 22 },
   itemGlow: { position: 'absolute', left: '10%', top: '10%', right: '10%', bottom: '10%', borderRadius: 999, opacity: 0.35 },
   shadow: { position: 'absolute', left: 40, right: 40, bottom: -4, height: 12, borderRadius: 999, backgroundColor: 'rgba(43,33,29,0.14)' },

@@ -17,6 +17,7 @@ import { VaultMap } from '@/components/VaultMap';
 import { useReelsStore } from '@/context/ReelsContext';
 import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import { artForReel } from '@/utils/saveArt';
 import {
   CourseDetails,
   ItineraryDetails,
@@ -56,7 +57,7 @@ export default function ReelDetailScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: theme.well }]}>
-          <RisoTile art={COLLECTION_META[reel.category].art} width="100%" height="100%" style={StyleSheet.absoluteFill} />
+          <RisoTile art={artForReel(reel)} width="100%" height="100%" style={StyleSheet.absoluteFill} />
           <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} style={styles.heroLeft} />
           <CircleButton
             icon="heart"

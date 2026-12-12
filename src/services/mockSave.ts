@@ -5,11 +5,14 @@
  */
 import type { RisoArt } from '@/components/ui/riso/art';
 import type { IngredientArt } from '@/components/flow/art';
+import type { ReelCategory, ReelItem } from '@/types/reel';
+import { detectPlatform, validateReelUrl } from '@/services/reelPipeline';
 
 export type SaveKind = 'recipe' | 'trip';
 
 export interface LinkPreview {
-  kind: SaveKind;
+  /** Set only for the built-in sample links, which run the scripted demo. */
+  kind?: SaveKind;
   url: string;
   platform: string;
   duration: string;
@@ -42,16 +45,31 @@ export const SAMPLE_LINKS: Record<SaveKind, LinkPreview> = {
   },
 };
 
-const LINK_RE = /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i;
-
-/** Mock link detection. Unknown links fall back to the dev-toggle kind. */
-export function previewLink(raw: string, fallback: SaveKind): LinkPreview | null {
+/** Sample links run the scripted demo; any other reel link is read for real. */
+export function previewLink(raw: string): LinkPreview | null {
   const url = raw.trim().replace(/^https?:\/\//, '').replace(/^www\./, '');
-  if (!url || !LINK_RE.test(url)) return null;
+  if (!url) return null;
   const sample = Object.values(SAMPLE_LINKS).find((s) => s.url === url);
   if (sample) return sample;
-  const kind: SaveKind = /tiktok|travel|trip|tokyo|itinerar/i.test(url) ? 'trip' : fallback;
-  return { ...SAMPLE_LINKS[kind], url };
+  const check = validateReelUrl(raw);
+  if (!check.valid) return null;
+  return {
+    url: check.url,
+    platform: check.platform === 'tiktok' ? 'TikTok' : 'Instagram reel',
+    duration: '',
+    caption: 'Seer will read this when you save it',
+    creator: url.split('/')[0],
+    likes: '',
+    art: 'plant',
+  };
+}
+
+/** Why a pasted link can't be saved (null when it can, or when the field is empty). */
+export function linkError(raw: string): string | null {
+  if (!raw.trim() || previewLink(raw)) return null;
+  const check = validateReelUrl(raw);
+  if (check.valid) return null;
+  return detectPlatform(raw) ? check.error : 'Seer can read Instagram reels and TikToks for now.';
 }
 
 export const STEP_MS = 1100;
@@ -67,9 +85,15 @@ const STEP_DETAILS: Record<SaveKind, string[]> = {
 };
 
 /** A finished reading step, with what Seer found (shown on the right of the row). */
+/** How a read ended. Samples carry no reel: their result screens run the scripted streams. */
+export type SaveOutcome =
+  | { type: 'ready'; category: ReelCategory; reel?: ReelItem }
+  | { type: 'needs_input'; message?: string }
+  | { type: 'failed'; message: string };
+
 export type ReadingEvent =
   | { type: 'step'; index: number; label: string; detail: string }
-  | { type: 'done'; kind: SaveKind; headline: string; summary: string; cta: string };
+  | { type: 'done'; outcome: SaveOutcome; headline: string; summary: string; cta: string };
 
 export function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -87,26 +111,26 @@ export function wait(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /** Reading: one `step` event per finished step (~1.1s each), then `done`. */
-export async function* readSave(link: LinkPreview, signal?: AbortSignal): AsyncGenerator<ReadingEvent> {
-  const steps = READING_STEPS[link.kind];
+export async function* readSave(kind: SaveKind, signal?: AbortSignal): AsyncGenerator<ReadingEvent> {
+  const steps = READING_STEPS[kind];
   for (let index = 0; index < steps.length; index++) {
     await wait(STEP_MS, signal);
-    yield { type: 'step', index, label: steps[index], detail: STEP_DETAILS[link.kind][index] };
+    yield { type: 'step', index, label: steps[index], detail: STEP_DETAILS[kind][index] };
   }
-  yield link.kind === 'recipe'
+  yield kind === 'recipe'
     ? {
         type: 'done',
-        kind: 'recipe',
+        outcome: { type: 'ready', category: 'recipe' },
         headline: 'it’s a recipe!',
         summary: 'Tomato pasta · 4 ingredients · 20 min',
-        cta: 'See your recipe →',
+        cta: 'See your recipe',
       }
     : {
         type: 'done',
-        kind: 'trip',
+        outcome: { type: 'ready', category: 'itinerary' },
         headline: 'it’s a 5-day trip!',
         summary: 'Tokyo · 12 places · est. AED 3,900',
-        cta: 'See your trip →',
+        cta: 'See your trip',
       };
 }
 

@@ -7,9 +7,11 @@ import { INGREDIENT_ART } from '@/components/flow/art';
 import { PressScale } from '@/components/ui/Buttons';
 import { RawSvg } from '@/components/ui/RawSvg';
 import { Arrive, useCountUp } from '@/components/ui/Motion';
+import { readyReel, useSaveFlow } from '@/context/SaveFlowContext';
 import { useEventStream } from '@/hooks/useEventStream';
 import { useFinishSave } from '@/hooks/useFinishSave';
 import { RecipeEvent, RecipeIngredient, recipeStream } from '@/services/mockSave';
+import { recipeStreamFromReel } from '@/services/savePipeline';
 import { tokens } from '@/theme/tokens';
 
 interface RecipeState {
@@ -53,7 +55,8 @@ function statusFor(s: RecipeState): string {
 export default function RecipeResult() {
   const router = useRouter();
   const finish = useFinishSave();
-  const s = useEventStream(recipeStream, reduceRecipe, INITIAL);
+  const reel = readyReel(useSaveFlow().job);
+  const s = useEventStream((signal) => (reel ? recipeStreamFromReel(reel, signal) : recipeStream(signal)), reduceRecipe, INITIAL, reel?.id ?? 'sample');
   const n = s.ingredients.length;
   const total = s.ingredients.reduce((a, i) => a + i.priceAed, 0);
   const shownTotal = useCountUp(total);
@@ -61,7 +64,9 @@ export default function RecipeResult() {
   const slots = Array.from({ length: Math.max(s.expected, n) }, (_, k) => s.ingredients[k]);
 
   const addAll = () =>
-    finish({ kind: 'recipe', title: s.title?.title ?? 'Recipe', creator: s.title?.creator ?? '', ingredients: s.ingredients, steps: s.steps ?? [], totalAed: total });
+    reel
+      ? finish({ kind: 'reel', reel })
+      : finish({ kind: 'recipe', title: s.title?.title ?? 'Recipe', creator: s.title?.creator ?? '', ingredients: s.ingredients, steps: s.steps ?? [], totalAed: total });
 
   return (
     <View style={styles.screen}>

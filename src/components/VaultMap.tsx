@@ -4,6 +4,7 @@ import { PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Butt
 import { Icon } from '@/components/ui/Icon';
 import { OpenStatus } from '@/components/ui/OpenStatus';
 import { tokens } from '@/theme/tokens';
+import { artForText } from '@/utils/saveArt';
 import { formatCompact } from '@/utils/format';
 import { MapPin } from '@/utils/mapPins';
 import { RisoTile } from '@/components/ui/Riso';
@@ -258,7 +259,7 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
                   { backgroundColor: tokens.colors.category[selectedPin.category].well },
                 ]}
               >
-                <RisoTile art={COLLECTION_META[selectedPin.category].art} width={48} height={48} />
+                <RisoTile art={artForText(`${selectedPin.title} ${selectedPin.kindLabel}`, selectedPin.category, selectedPin.summary)} width={48} height={48} />
               </View>
             )}
             <View style={styles.selectedInfo}>

@@ -4,6 +4,8 @@ import {
   ExtractedInsights,
   ExtractedMenuItem,
   ExtractedPromo,
+  IngredientItem,
+  ItineraryStop,
   GooglePlaceData,
   OrianeMetadata,
   PlaceKind,
@@ -11,6 +13,7 @@ import {
   ReelItem,
   ReelPlatform,
 } from '@/types/reel';
+import { ingredientArt } from '@/components/flow/art';
 
 export type PipelineStep = 'oriane' | 'classify' | 'enrich' | 'done';
 
@@ -252,6 +255,15 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'roadmap',
     'free guide',
     'workshop',
+    'book',
+    'books',
+    'booktok',
+    'bookrecs',
+    'book recs',
+    'reading list',
+    'must read',
+    'novel',
+    'novels',
   ];
   const itineraryWords = [
     'itinerary',
@@ -265,6 +277,8 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'spots to visit',
     'bucket list',
     'road trip',
+    'travel guide',
+    'days in',
   ];
   const placeWords = [
     'restaurant',
@@ -454,6 +468,58 @@ function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
   };
 }
 
+const INGREDIENT_LINE =
+  /^(?:[-•*▪︎·]\s*)?((?:\d+[\d\/.,½¼¾\s-]*|a |an |one |two |three |half )\s*(?:g|kg|ml|l|tbsp|tsp|cups?|cloves?|bunch(?:es)?|handful|pinch|cans?|pcs?|pieces?|slices?|lbs?|oz|sprigs?|stalks?|heads?|tablespoons?|teaspoons?)?\b\.?)\s+(?:of\s+)?([a-zA-Z][^,;:()]{1,40})/i;
+const BULLET = /^[-•*▪︎·]\s*([a-zA-Z][^:]{1,40})$/;
+
+/** Rough Dubai supermarket price for one recipe portion, by ingredient type. */
+const PORTION_AED: Record<string, number> = {
+  beans: 6, leaf: 5, tomato: 5.5, spaghetti: 6, oil: 3, basil: 4, garlic: 2, onion: 2, egg: 4,
+  cheese: 9, chili: 2, lemon: 2, grain: 4, meat: 18, fish: 22, carrot: 3, potato: 3, jar: 2,
+};
+
+/** Pulls "200g green beans" / "- 2 cloves garlic" style lines out of a recipe caption. */
+function parseIngredients(text: string): IngredientItem[] {
+  const out: IngredientItem[] = [];
+  let inList = false;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (/^\d+[.)]\s/.test(line)) continue;
+    if (/^ingredients?\b/i.test(line)) {
+      inList = true;
+      continue;
+    }
+    if (/^(method|steps?|instructions?|directions?)\b/i.test(line)) inList = false;
+    const m = line.match(INGREDIENT_LINE);
+    const b = inList ? line.match(BULLET) : null;
+    const name = (m?.[2] ?? b?.[1])?.trim().replace(/\.$/, '');
+    if (!name || /^(min|mins|minutes|hours?|servings?|people|days?)\b/i.test(name)) continue;
+    const pretty = name.charAt(0).toUpperCase() + name.slice(1);
+    if (out.some((i) => i.name.toLowerCase() === pretty.toLowerCase())) continue;
+    out.push({ name: pretty, quantity: (m?.[1] ?? '').trim() || 'to taste', estimatedAed: PORTION_AED[ingredientArt(name)] ?? 3, deliveryLinks: [] });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+/** "Day 1: …" headings with bullet stops underneath, from a travel caption. */
+function parseItinerary(text: string, city: string): ItineraryStop[] {
+  const stops: ItineraryStop[] = [];
+  let day = 1;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    const d = line.match(/^day\s*(\d+)\s*[:\-–—]?\s*(.*)$/i);
+    if (d) {
+      day = Number(d[1]);
+      if (d[2] && d[2].length > 2) stops.push({ id: `stop-${day}-${stops.length}`, day, timeSlot: `Stop ${stops.filter((s) => s.day === day).length + 1}`, title: d[2].trim(), area: city, note: '', estimatedAed: 0 });
+      continue;
+    }
+    const b = line.match(/^(?:[-•*▪︎·📍]|\d+[.)])\s*(.{3,60})$/u);
+    if (b) stops.push({ id: `stop-${day}-${stops.length}`, day, timeSlot: `Stop ${stops.filter((s) => s.day === day).length + 1}`, title: b[1].trim(), area: city, note: '', estimatedAed: 0 });
+  }
+  return stops.slice(0, 20);
+}
+
 function buildReelFromOriane(
   data: OrianeApiPayload,
   url: string,
@@ -500,11 +566,13 @@ function buildReelFromOriane(
   };
 
   if (category === 'recipe') {
+    const ingredients = parseIngredients(`${data.caption ?? ''}\n${data.onScreenText.join('\n')}`);
+    const named = new Set(ingredients.map((i) => i.name.toLowerCase()));
     const lines = (data.caption || '')
       .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 2 && !l.startsWith('#'))
-      .slice(0, 5);
+      .map((l) => l.trim().replace(/^\d+[.)]\s*/, ''))
+      .filter((l) => l.length > 12 && !l.startsWith('#') && !INGREDIENT_LINE.test(l) && !named.has(l.replace(/^[-•*]\s*/, '').toLowerCase()) && !/^ingredients?\b/i.test(l))
+      .slice(1, 7);
     return {
       id,
       title,
@@ -521,8 +589,8 @@ function buildReelFromOriane(
         kind: 'recipe',
         prepMinutes: 20,
         servings: 2,
-        estimatedTotalAed: 0,
-        ingredients: [],
+        estimatedTotalAed: ingredients.reduce((a, i) => a + i.estimatedAed, 0),
+        ingredients,
         steps: lines.length > 0 ? lines : [summary],
       },
     };
@@ -552,6 +620,7 @@ function buildReelFromOriane(
 
   if (category === 'itinerary') {
     const destination = data.locationCity || data.locationName || 'Travel Plan';
+    const parsed = parseItinerary(data.caption ?? '', destination);
     return {
       id,
       title,
@@ -567,9 +636,9 @@ function buildReelFromOriane(
       details: {
         kind: 'itinerary',
         destination,
-        daysCount: 1,
+        daysCount: Math.max(1, ...parsed.map((p) => p.day)),
         estimatedBudgetAed: 0,
-        stops: [
+        stops: parsed.length > 1 ? parsed : [
           {
             id: `stop-${Date.now()}`,
             day: 1,
@@ -686,13 +755,13 @@ export async function processReelUrl(
     const payload = await response.json();
 
     if (!payload.ok) {
-      if (payload.reason === 'not_indexed') {
+      if (payload.reason === 'not_indexed' || payload.reason === 'not_configured') {
         return {
           ok: false,
           reason: 'not_indexed',
           platform,
           url,
-          message: payload.detail,
+          message: payload.reason === 'not_configured' ? payload.message : payload.detail,
         };
       }
       return {

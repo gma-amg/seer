@@ -4,14 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CategoryFolderCard } from '@/components/CategoryFolderCard';
 import { MapPreviewCard } from '@/components/MapPreviewCard';
-import { SaveCard } from '@/components/SaveCard';
+import { ProcessingSaveCard, SaveCard } from '@/components/SaveCard';
 import { StateView } from '@/components/StateView';
 import { CircleButton } from '@/components/ui/Buttons';
 import { SaveBar } from '@/components/ui/SaveBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SeerLogo } from '@/components/ui/SeerLogo';
 import { useReels } from '@/hooks/useReels';
-import { useSaveFlow } from '@/context/SaveFlowContext';
+import { readyReel, SaveJob, useSaveFlow } from '@/context/SaveFlowContext';
+import { artForReel } from '@/utils/saveArt';
 import { COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
@@ -20,9 +21,26 @@ import { extractMapPins } from '@/utils/mapPins';
 
 const USER_NAME = 'Sara';
 
+/** "Building your save": the save Seer is reading right now, first in Recently saved (reference/home.html). */
+function BuildingCard({ job, onPress }: { job: SaveJob; onPress: () => void }) {
+  const reel = readyReel(job);
+  const outcome = job.done?.outcome.type;
+  const title = reel?.title ?? (job.sample ? job.preview.caption : 'Reading your save');
+  const status = outcome === 'ready' ? 'ready' : outcome === 'needs_input' ? 'needs_input' : outcome === 'failed' ? 'failed' : 'reading';
+  return (
+    <ProcessingSaveCard
+      title={title}
+      caption={`${job.preview.platform.replace(' reel', '')} · just now`}
+      status={status}
+      art={reel ? artForReel(reel) : job.sample && outcome === 'ready' ? job.preview.art : undefined}
+      onPress={onPress}
+    />
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
-  const { openSave } = useSaveFlow();
+  const { openSave, job } = useSaveFlow();
   const { reels, categoryCounts, status, errorMessage, retry } = useReels();
   const [link, setLink] = useState('');
 
@@ -139,7 +157,7 @@ export default function HomeScreen() {
 
             <View style={styles.section}>
               <SectionHeader title="Recently saved" actionLabel="See all" onAction={() => router.push('/library')} />
-              {reels.length === 0 ? (
+              {reels.length === 0 && !job ? (
                 <StateView
                   variant="empty"
                   title="Not in your scrapbook yet."
@@ -152,6 +170,7 @@ export default function HomeScreen() {
                   contentContainerStyle={styles.recentRow}
                   style={styles.recentScroller}
                 >
+                  {job ? <BuildingCard job={job} onPress={() => router.push('/reading')} /> : null}
                   {reels.slice(0, 8).map((reel, index) => (
                     <SaveCard key={reel.id} reel={reel} index={index} onPress={openReel} />
                   ))}

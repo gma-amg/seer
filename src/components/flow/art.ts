@@ -11,23 +11,104 @@ export const TOKYO_STICKERS: MapSticker[] = [
   { float: 4, viewBox: "0 0 48 48", width: 30, height: 30, left: 300, top: 190, rotate: 0, markup: "<g stroke=\"#FFFFFF\" stroke-width=\"7\" stroke-linejoin=\"round\" fill=\"#FFFFFF\"><ellipse cx=\"24.0\" cy=\"12.0\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(-90 24.0 12.0)\"></ellipse><ellipse cx=\"35.4\" cy=\"20.3\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(-18 35.4 20.3)\"></ellipse><ellipse cx=\"31.1\" cy=\"33.7\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(54 31.1 33.7)\"></ellipse><ellipse cx=\"16.9\" cy=\"33.7\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(126 16.9 33.7)\"></ellipse><ellipse cx=\"12.6\" cy=\"20.3\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(198 12.6 20.3)\"></ellipse><circle cx=\"24\" cy=\"24\" r=\"5\" fill=\"#D8452B\"></circle></g><g filter=\"url(#seerRough)\"><ellipse cx=\"24.0\" cy=\"12.0\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(-90 24.0 12.0)\"></ellipse><ellipse cx=\"35.4\" cy=\"20.3\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(-18 35.4 20.3)\"></ellipse><ellipse cx=\"31.1\" cy=\"33.7\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(54 31.1 33.7)\"></ellipse><ellipse cx=\"16.9\" cy=\"33.7\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(126 16.9 33.7)\"></ellipse><ellipse cx=\"12.6\" cy=\"20.3\" rx=\"9\" ry=\"7\" fill=\"#F6A6B8\" transform=\"rotate(198 12.6 20.3)\"></ellipse><circle cx=\"24\" cy=\"24\" r=\"5\" fill=\"#D8452B\"></circle></g>" },
 ];
 
-export type IngredientArt = 'tomato' | 'spaghetti' | 'oil' | 'basil';
+export type IngredientArt =
+  | 'tomato'
+  | 'spaghetti'
+  | 'oil'
+  | 'basil'
+  | 'beans'
+  | 'leaf'
+  | 'onion'
+  | 'garlic'
+  | 'egg'
+  | 'cheese'
+  | 'chili'
+  | 'lemon'
+  | 'grain'
+  | 'meat'
+  | 'fish'
+  | 'carrot'
+  | 'potato'
+  | 'jar';
 
-/** 40×40 riso ingredient drawings. */
+/** 40x40 riso ingredient drawings (first four copied from the reference). */
 export const INGREDIENT_ART: Record<IngredientArt, string> = {
   tomato: "<g filter=\"url(#seerRough)\"><circle cx=\"20\" cy=\"23\" r=\"13\" fill=\"#D8452B\"></circle><circle cx=\"15\" cy=\"19\" r=\"3\" fill=\"#F2A99B\"></circle><path d=\"M20 10 l3 -4 l1 5 l5 -1 l-4 4 l3 3 l-6 -1 l-2 4 l-2 -4 l-6 1 l3 -3 l-4 -4 l5 1 l1 -5 z\" fill=\"#2E7D4F\"></path></g>",
   spaghetti: "<g filter=\"url(#seerRough)\"><rect x=\"11.0\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(-6 20 20)\"></rect><rect x=\"13.8\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(-4 20 20)\"></rect><rect x=\"16.6\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(-2 20 20)\"></rect><rect x=\"19.4\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(0 20 20)\"></rect><rect x=\"22.2\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(2 20 20)\"></rect><rect x=\"25.0\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(4 20 20)\"></rect><rect x=\"27.8\" y=\"4\" width=\"1.8\" height=\"32\" rx=\"0.9\" fill=\"#E8B23A\" transform=\"rotate(6 20 20)\"></rect><rect x=\"9\" y=\"22\" width=\"22\" height=\"7\" rx=\"1.5\" fill=\"#2F4DB0\"></rect></g>",
   oil: "<g filter=\"url(#seerRough)\"><rect x=\"16\" y=\"3\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#5B2418\"></rect><path d=\"M17 8 h6 v6 l4 5 v17 a2 2 0 0 1 -2 2 h-10 a2 2 0 0 1 -2 -2 v-17 l4 -5 z\" fill=\"#6E8B3D\"></path><rect x=\"14\" y=\"22\" width=\"12\" height=\"9\" rx=\"1\" fill=\"#FFF6E8\"></rect></g>",
   basil: "<g filter=\"url(#seerRough)\"><path d=\"M20 38 C 20 28, 21 20, 20 10\" fill=\"none\" stroke=\"#2E7D4F\" stroke-width=\"2\"></path><path d=\"M20 26 C 10 26, 5 18, 7 12 C 15 13, 19 19, 20 26 Z\" fill=\"#3E9A5E\"></path><path d=\"M20 20 C 30 19, 35 12, 33 6 C 25 8, 21 13, 20 20 Z\" fill=\"#2E7D4F\"></path><path d=\"M20 12 C 16 8, 17 3, 20 1 C 23 3, 24 8, 20 12 Z\" fill=\"#3E9A5E\"></path></g>",
+  beans: "<g filter=\"url(#seerRough)\"><path d=\"M5 26 Q17 12 33 6 Q36 7 33 10 Q19 17 8 29 Q4 30 5 26 Z\" fill=\"#6F9A6B\"/><path d=\"M6 32 Q19 18 35 13 Q38 14 35 17 Q21 23 9 35 Q5 36 6 32 Z\" fill=\"#3E9A5E\"/><path d=\"M11 37 Q23 25 37 21 Q40 22 37 25 Q25 30 14 39 Q10 40 11 37 Z\" fill=\"#2E7D4F\"/></g>",
+  leaf: "<g filter=\"url(#seerRough)\"><path d=\"M7 33 C 5 17, 17 6, 34 5 C 34 22, 24 34, 7 33 Z\" fill=\"#3E9A5E\"/><path d=\"M9 31 L29 11\" stroke=\"#2E7D4F\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M17 23 L14 15 M22 18 L28 22\" stroke=\"#2E7D4F\" stroke-width=\"2\" stroke-linecap=\"round\"/></g>",
+  onion: "<g filter=\"url(#seerRough)\"><path d=\"M20 5 C 22 10, 32 16, 32 26 A12 12 0 0 1 8 26 C 8 16, 18 10, 20 5 Z\" fill=\"#B8577A\"/><path d=\"M20 12 C 16 18, 14 25, 16 36 M20 12 C 24 18, 26 25, 24 36\" stroke=\"#E7A9C0\" stroke-width=\"2\" fill=\"none\"/></g>",
+  garlic: "<g filter=\"url(#seerRough)\"><path d=\"M20 5 C 22 12, 34 16, 33 27 C 32 36, 8 36, 7 27 C 6 16, 18 12, 20 5 Z\" fill=\"#EADFCB\"/><path d=\"M20 10 C 16 18, 16 27, 18 35 M20 10 C 24 18, 24 27, 22 35\" stroke=\"#C9B79A\" stroke-width=\"2\" fill=\"none\"/><path d=\"M12 33 L28 33\" stroke=\"#C9B79A\" stroke-width=\"2\"/></g>",
+  egg: "<g filter=\"url(#seerRough)\"><ellipse cx=\"20\" cy=\"22\" rx=\"11\" ry=\"14\" fill=\"#F3D9B1\"/><ellipse cx=\"16\" cy=\"16\" rx=\"3\" ry=\"4.5\" fill=\"#FFF6E8\"/></g>",
+  cheese: "<g filter=\"url(#seerRough)\"><path d=\"M4 28 L32 13 L36 30 L4 33 Z\" fill=\"#F5CE5A\"/><path d=\"M4 28 L32 13 L33 17 L4 31 Z\" fill=\"#D9A21E\"/><circle cx=\"17\" cy=\"28\" r=\"2.6\" fill=\"#D9A21E\"/><circle cx=\"27\" cy=\"25\" r=\"2\" fill=\"#D9A21E\"/></g>",
+  chili: "<g filter=\"url(#seerRough)\"><path d=\"M10 12 C 8 26, 18 36, 33 34 C 22 30, 16 22, 16 12 Z\" fill=\"#D8452B\"/><path d=\"M9 13 C 9 8, 14 5, 17 8 L16 13 Z\" fill=\"#2E7D4F\"/></g>",
+  lemon: "<g filter=\"url(#seerRough)\"><ellipse cx=\"20\" cy=\"21\" rx=\"15\" ry=\"11\" fill=\"#F5CE5A\" transform=\"rotate(-20 20 21)\"/><circle cx=\"32\" cy=\"12\" r=\"2.6\" fill=\"#D9A21E\"/><path d=\"M12 18 q4 -4 9 -3\" stroke=\"#FFF6E8\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"round\"/></g>",
+  grain: "<g filter=\"url(#seerRough)\"><path d=\"M10 14 Q10 10 14 10 H26 Q30 10 30 14 L32 34 Q32 37 29 37 H11 Q8 37 8 34 Z\" fill=\"#E6D3B3\"/><path d=\"M12 11 Q20 3 28 11 Z\" fill=\"#C8A878\"/><rect x=\"12\" y=\"20\" width=\"16\" height=\"9\" rx=\"2\" fill=\"#2F4DB0\"/></g>",
+  meat: "<g filter=\"url(#seerRough)\"><path d=\"M24 5 C 35 5, 37 18, 28 24 L18 30 C 13 26, 11 19, 14 13 C 16 8, 20 5, 24 5 Z\" fill=\"#C8553D\"/><rect x=\"8\" y=\"27\" width=\"12\" height=\"5\" rx=\"2.5\" fill=\"#FFF6E8\" transform=\"rotate(-40 14 30)\"/><circle cx=\"7\" cy=\"34\" r=\"3.6\" fill=\"#FFF6E8\"/><circle cx=\"10\" cy=\"37\" r=\"3.2\" fill=\"#FFF6E8\"/></g>",
+  fish: "<g filter=\"url(#seerRough)\"><path d=\"M3 20 Q16 7 30 20 Q16 33 3 20 Z\" fill=\"#9CC7F0\"/><path d=\"M29 20 L38 11 L38 29 Z\" fill=\"#2F4DB0\"/><circle cx=\"10\" cy=\"18\" r=\"2\" fill=\"#2B211D\"/></g>",
+  carrot: "<g filter=\"url(#seerRough)\"><path d=\"M7 34 L27 13 Q32 11 31 16 L12 36 Q7 39 7 34 Z\" fill=\"#E8833A\"/><path d=\"M28 13 q1 -8 7 -10 M30 15 q8 -2 9 4\" stroke=\"#3E9A5E\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></g>",
+  potato: "<g filter=\"url(#seerRough)\"><ellipse cx=\"20\" cy=\"22\" rx=\"15\" ry=\"11\" fill=\"#C8A878\" transform=\"rotate(-10 20 22)\"/><circle cx=\"14\" cy=\"19\" r=\"1.6\" fill=\"#8A6A44\"/><circle cx=\"24\" cy=\"25\" r=\"1.6\" fill=\"#8A6A44\"/><circle cx=\"27\" cy=\"17\" r=\"1.4\" fill=\"#8A6A44\"/></g>",
+  jar: "<g filter=\"url(#seerRough)\"><rect x=\"13\" y=\"5\" width=\"14\" height=\"6\" rx=\"1.5\" fill=\"#5B2418\"/><rect x=\"10\" y=\"11\" width=\"20\" height=\"26\" rx=\"4\" fill=\"#D9A21E\"/><rect x=\"12\" y=\"19\" width=\"16\" height=\"10\" rx=\"1\" fill=\"#FFF6E8\"/></g>",
 };
 
-/** Where each ingredient lands inside the 300×210 bag, its size, tilt and glow. */
-export const BAG_SLOTS: Record<IngredientArt, { left: number; top: number; size: number; rotate: number; glow: string }> = {
-  tomato: { left: 30, top: 104, size: 78, rotate: -8, glow: "#E0503A" },
-  spaghetti: { left: 104, top: 84, size: 92, rotate: 4, glow: "#F2C14E" },
-  oil: { left: 176, top: 78, size: 104, rotate: 10, glow: "#6E8B3D" },
-  basil: { left: 222, top: 118, size: 70, rotate: -12, glow: "#3E9A5E" },
+/** Soft colour glow behind each ingredient in the bag. */
+export const INGREDIENT_GLOW: Record<IngredientArt, string> = {
+  tomato: '#E0503A',
+  spaghetti: '#F2C14E',
+  oil: '#6E8B3D',
+  basil: '#3E9A5E',
+  beans: '#3E9A5E',
+  leaf: '#3E9A5E',
+  onion: '#B8577A',
+  garlic: '#E6D3B3',
+  egg: '#F3D9B1',
+  cheese: '#F2C14E',
+  chili: '#E0503A',
+  lemon: '#F5CE5A',
+  grain: '#C8A878',
+  meat: '#C8553D',
+  fish: '#9CC7F0',
+  carrot: '#E8833A',
+  potato: '#C8A878',
+  jar: '#D9A21E',
 };
+
+/** Landing spots inside the 300x210 bag, in arrival order. The first four are the reference's. */
+export const BAG_SLOTS: { left: number; top: number; size: number; rotate: number }[] = [
+  { left: 30, top: 104, size: 78, rotate: -8 },
+  { left: 104, top: 84, size: 92, rotate: 4 },
+  { left: 178, top: 82, size: 96, rotate: 10 },
+  { left: 222, top: 118, size: 70, rotate: -12 },
+  { left: 66, top: 134, size: 62, rotate: 7 },
+  { left: 146, top: 132, size: 64, rotate: -6 },
+];
+
+const INGREDIENT_RULES: [RegExp, IngredientArt][] = [
+  [/green ?bean|haricot|runner bean|edamame|snap pea|okra/i, 'beans'],
+  [/tomato|passata/i, 'tomato'],
+  [/spaghetti|pasta|penne|rigatoni|linguine|noodle|lasagn|macaroni|orzo/i, 'spaghetti'],
+  [/basil|parsley|cilantro|coriander|mint|dill|thyme|rosemary|oregano|herb|chive|scallion|spring onion/i, 'basil'],
+  [/garlic/i, 'garlic'],
+  [/onion|shallot|leek/i, 'onion'],
+  [/spinach|kale|lettuce|rocket|arugula|cabbage|broccoli|chard|greens|zucchini|courgette|cucumber|asparagus|\bpeas?\b/i, 'leaf'],
+  [/\beggs?\b/i, 'egg'],
+  [/cheese|parmesan|parmigiano|feta|mozzarella|burrata|cheddar|halloumi|butter|cream|milk|yogh?urt|labneh/i, 'cheese'],
+  [/chil+i|jalape|paprika|cayenne|sriracha|harissa|pepper flakes/i, 'chili'],
+  [/lemon|lime|orange|citrus/i, 'lemon'],
+  [/rice|flour|oat|quinoa|sugar|couscous|bulgur|bread|panko|lentil|chickpea|bean/i, 'grain'],
+  [/chicken|beef|lamb|pork|mince|steak|bacon|sausage|turkey|meat/i, 'meat'],
+  [/fish|salmon|tuna|shrimp|prawn|cod|sea ?bass/i, 'fish'],
+  [/carrot|pumpkin|squash|sweet potato/i, 'carrot'],
+  [/potato/i, 'potato'],
+  [/oil|vinegar|sauce|soy|tahini|honey|syrup|stock|broth|wine/i, 'oil'],
+];
+
+/** Matches an ingredient name to its riso drawing; pantry items fall back to a jar. */
+export function ingredientArt(name: string): IngredientArt {
+  return INGREDIENT_RULES.find(([re]) => re.test(name))?.[1] ?? 'jar';
+}
 
 /** Carrier-bag silhouette with two handle slots (evenodd), viewBox 0 0 300 210. */
 export const BAG_PATH = "M70 5 L106 12 Q114 14 113 22 L110 56 Q110 64 118 64 L182 64 Q190 64 190 56 L187 22 Q186 14 194 12 L230 5 Q238 4 242 11 L282 60 Q288 67 288 77 L290 186 Q290 206 270 206 L30 206 Q10 206 10 186 L12 77 Q12 67 18 60 L58 11 Q62 4 70 5 Z M66 24 Q66 19 71 20 L95 24 Q100 25 99 30 Q98 34 93 33 L70 29 Q65 28 66 24 Z M234 24 Q234 19 229 20 L205 24 Q200 25 201 30 Q202 34 207 33 L230 29 Q235 28 234 24 Z";

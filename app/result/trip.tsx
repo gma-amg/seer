@@ -4,12 +4,15 @@ import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { Chip, ResultHeader, Skeleton } from '@/components/flow/FlowParts';
 import { TOKYO_MAP_MARKUP, TOKYO_STICKERS } from '@/components/flow/art';
+import { MAP_STICKERS, PAPERCUT_MAP_MARKUP } from '@/components/ui/riso/art';
+import { readyReel, useSaveFlow } from '@/context/SaveFlowContext';
 import { PressScale } from '@/components/ui/Buttons';
 import { RawSvg } from '@/components/ui/RawSvg';
 import { Arrive, FloatLoop } from '@/components/ui/Motion';
 import { useEventStream } from '@/hooks/useEventStream';
 import { useFinishSave } from '@/hooks/useFinishSave';
 import { TripEvent, TripPin, TripStop, tripStream } from '@/services/mockSave';
+import { tripMapFor, tripStreamFromReel } from '@/services/savePipeline';
 import { tokens } from '@/theme/tokens';
 
 const webOnly = (style: Record<string, unknown>) => (Platform.OS === 'web' ? (style as ViewStyle) : null);
@@ -67,8 +70,10 @@ function routePath(a: TripPin, b: TripPin) {
 export default function TripResult() {
   const router = useRouter();
   const finish = useFinishSave();
-  const s = useEventStream(tripStream, reduceTrip, INITIAL);
+  const reel = readyReel(useSaveFlow().job);
+  const s = useEventStream((signal) => (reel ? tripStreamFromReel(reel, signal) : tripStream(signal)), reduceTrip, INITIAL, reel?.id ?? 'sample');
   const t = s.title;
+  const map = tripMapFor(t?.city ?? (reel?.details.kind === 'itinerary' ? reel.details.destination : 'Tokyo'));
   const pins = s.pins.length;
   const expectedPins = t?.expectedPins ?? 5;
   const maxDay = s.pins.reduce((m, p) => Math.max(m, p.day), 1);
@@ -76,7 +81,9 @@ export default function TripResult() {
   const stopSlots = Array.from({ length: Math.max(t?.expectedStops ?? 3, s.stops.length) }, (_, k) => s.stops[k]);
 
   const saveTrip = () =>
-    finish({ kind: 'trip', title: t?.title ?? 'Trip', city: t?.city ?? '', creator: t?.creator ?? '', days: t?.days ?? 1, stops: s.stops });
+    reel
+      ? finish({ kind: 'reel', reel })
+      : finish({ kind: 'trip', title: t?.title ?? 'Trip', city: t?.city ?? '', creator: t?.creator ?? '', days: t?.days ?? 1, stops: s.stops });
 
   return (
     <View style={styles.screen}>
@@ -114,19 +121,41 @@ export default function TripResult() {
         </View>
 
         <View style={styles.map}>
-          <RawSvg markup={TOKYO_MAP_MARKUP} viewBox="0 0 410 320" width={480} height={375} style={styles.mapArt} />
-          {TOKYO_STICKERS.map((st, i) => (
-            <FloatLoop key={i} loop={st.float - 1} style={{ position: 'absolute', left: st.left, top: st.top }}>
-              <RawSvg
-                markup={st.markup}
-                viewBox={st.viewBox}
-                width={st.width}
-                height={st.height}
-                overflowVisible
-                style={[{ transform: [{ rotate: `${st.rotate}deg` }] }, webOnly({ filter: 'drop-shadow(0px 5px 5px rgba(43,33,29,0.22))' })]}
-              />
-            </FloatLoop>
-          ))}
+          {map === 'tokyo' ? (
+            <>
+              <RawSvg markup={TOKYO_MAP_MARKUP} viewBox="0 0 410 320" width={480} height={375} style={styles.mapArt} />
+              {TOKYO_STICKERS.map((st, i) => (
+                <FloatLoop key={i} loop={st.float - 1} style={{ position: 'absolute', left: st.left, top: st.top }}>
+                  <RawSvg
+                    markup={st.markup}
+                    viewBox={st.viewBox}
+                    width={st.width}
+                    height={st.height}
+                    overflowVisible
+                    style={[{ transform: [{ rotate: `${st.rotate}deg` }] }, webOnly({ filter: 'drop-shadow(0px 5px 5px rgba(43,33,29,0.22))' })]}
+                  />
+                </FloatLoop>
+              ))}
+            </>
+          ) : (
+            <>
+              <RawSvg markup={PAPERCUT_MAP_MARKUP} viewBox="0 0 400 300" width={470} height={352} style={styles.mapArtCity} />
+              {map === 'dubai'
+                ? Object.values(MAP_STICKERS).map((st, i) => (
+                    <FloatLoop key={i} loop={i} style={{ position: 'absolute', left: st.left, top: st.top + 16 }}>
+                      <RawSvg
+                        markup={st.markup}
+                        viewBox={st.viewBox}
+                        width={st.width}
+                        height={st.height}
+                        overflowVisible
+                        style={[{ transform: [{ rotate: `${st.rotate}deg` }] }, webOnly({ filter: 'drop-shadow(0px 5px 5px rgba(43,33,29,0.22))' })]}
+                      />
+                    </FloatLoop>
+                  ))
+                : null}
+            </>
+          )}
           {s.pins.slice(1).map((p, k) => (
             <Arrive key={`r${p.n}`} on style={StyleSheet.absoluteFill}>
               <Svg width={350} height={262} viewBox="0 0 350 262" style={{ overflow: 'visible' }}>
@@ -231,6 +260,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: -64,
     top: -78,
+    transformOrigin: '50% 70%',
+    transform: [{ perspective: 700 }, { rotateX: '30deg' }, { rotateZ: '-6deg' }],
+  },
+  mapArtCity: {
+    position: 'absolute',
+    left: -58,
+    top: -54,
     transformOrigin: '50% 70%',
     transform: [{ perspective: 700 }, { rotateX: '30deg' }, { rotateZ: '-6deg' }],
   },
