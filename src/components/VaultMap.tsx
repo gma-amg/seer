@@ -12,7 +12,7 @@ import { COLLECTION_META } from '@/theme/categories';
 interface VaultMapProps {
   pins: MapPin[];
   height?: number;
-  onOpenReel: (reelId: string) => void;
+  onOpenReel?: (reelId: string) => void;
 }
 
 function escapeJsonForScript(value: unknown): string {
@@ -24,18 +24,21 @@ function escapeJsonForScript(value: unknown): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
-  const safePins = escapeJsonForScript(
-    pins.map((p) => ({
-      id: p.id,
-      title: p.title,
-      kindLabel: p.kindLabel,
-      priceLabel: p.priceLabel,
-      category: p.category,
-      lat: p.latitude,
-      lng: p.longitude,
-    })),
-  );
+interface MapPayloadPin {
+  id: string;
+  title: string;
+  category: string;
+  kindLabel?: string;
+  priceLabel?: string;
+  rating?: number | null;
+  thumbnailUrl?: string | null;
+  lat: number;
+  lng: number;
+}
+
+/** Inline Leaflet map with kit pins, used when the /api/maps/embed proxy is unavailable. */
+function buildInlineLeafletHtml(pins: MapPayloadPin[], selectedId: string | null): string {
+  const safePins = escapeJsonForScript(pins);
   const safeSelected = escapeJsonForScript(selectedId);
 
   return `<!DOCTYPE html>
@@ -117,6 +120,9 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
   const [selectedPinId, setSelectedPinId] = useState<string | null>(
     pins[0]?.id ?? null,
   );
+  const [mapReady, setMapReady] = useState(false);
+  const [useInlineFallback, setUseInlineFallback] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const selectedIdRef = useRef<string | null>(selectedPinId);
   selectedIdRef.current = selectedPinId;
 
@@ -130,9 +136,37 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
     }
   }, [pins, selectedPinId]);
 
+  const mapPayloadPins = useMemo<MapPayloadPin[]>(
+    () =>
+      pins.map((p) => ({
+        id: p.id,
+        title: p.title,
+        category: p.category,
+        kindLabel: p.kindLabel,
+        priceLabel: p.priceLabel,
+        rating: p.rating ?? null,
+        thumbnailUrl: p.thumbnailUrl ?? null,
+        lat: p.latitude,
+        lng: p.longitude,
+      })),
+    [pins],
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || mapReady || useInlineFallback) return;
+    const timer = setTimeout(() => setUseInlineFallback(true), 2500);
+    return () => clearTimeout(timer);
+  }, [mapReady, useInlineFallback]);
+
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const handleMessage = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (!useInlineFallback && event.origin !== window.location.origin) return;
+      if (event.data && typeof event.data === 'object' && event.data.type === 'seer-map-ready') {
+        setMapReady(true);
+        return;
+      }
       if (
         event.data &&
         typeof event.data === 'object' &&
@@ -144,30 +178,37 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, []);
+  }, [useInlineFallback]);
+
+  const inlineHtml = useMemo(() => {
+    if (!useInlineFallback) return '';
+    const preservedId =
+      selectedIdRef.current && mapPayloadPins.some((p) => p.id === selectedIdRef.current)
+        ? selectedIdRef.current
+        : (mapPayloadPins[0]?.id ?? null);
+    return buildInlineLeafletHtml(mapPayloadPins, preservedId);
+  }, [useInlineFallback, mapPayloadPins]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !mapReady) return;
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage({ type: 'seer-map-pins', pins: mapPayloadPins, selectedId: selectedPinId }, window.location.origin);
+  }, [mapReady, mapPayloadPins, selectedPinId]);
 
   const selectedPin = useMemo(
     () => pins.find((p) => p.id === selectedPinId) ?? pins[0] ?? null,
     [pins, selectedPinId],
   );
 
-  // Build HTML once per pin list change, preserving the currently selected pin if still present
-  const mapHtml = useMemo(() => {
-    const preservedId =
-      selectedIdRef.current && pins.some((p) => p.id === selectedIdRef.current)
-        ? selectedIdRef.current
-        : (pins[0]?.id ?? null);
-    return buildLeafletHtml(pins, preservedId);
-  }, [pins]);
-
   return (
     <View style={styles.wrapper}>
       <View style={[styles.mapBox, { height }]}>
         {Platform.OS === 'web' ? (
           React.createElement('iframe', {
+            ref: iframeRef,
             title: 'Saved places map',
-            srcDoc: mapHtml,
-            sandbox: 'allow-scripts',
+            ...(useInlineFallback ? { srcDoc: inlineHtml, sandbox: 'allow-scripts' } : { src: '/api/maps/embed' }),
             style: {
               width: '100%',
               height: '100%',
@@ -198,7 +239,8 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
       {selectedPin ? (
         <View style={styles.selectedCard}>
           <PressScale
-            onPress={() => onOpenReel(selectedPin.reelId)}
+            onPress={onOpenReel ? () => onOpenReel(selectedPin.reelId) : undefined}
+            disabled={!onOpenReel}
             style={styles.selectedTopRow}
             accessibilityRole="button"
             accessibilityLabel={`Open ${selectedPin.title}`}
@@ -254,13 +296,15 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
           ) : null}
 
           <View style={styles.selectedActions}>
-            <PrimaryButton
-              compact
-              label="View full card"
-              onPress={() => onOpenReel(selectedPin.reelId)}
-              accessibilityLabel={`Open full details for ${selectedPin.title}`}
-              style={styles.flex}
-            />
+            {onOpenReel ? (
+              <PrimaryButton
+                compact
+                label="View full card"
+                onPress={() => onOpenReel(selectedPin.reelId)}
+                accessibilityLabel={`Open full details for ${selectedPin.title}`}
+                style={styles.flex}
+              />
+            ) : null}
             {selectedPin.googleMapsUrl ? (
               <SecondaryButton
                 compact

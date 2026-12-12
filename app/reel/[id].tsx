@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
@@ -13,6 +13,7 @@ import { RisoTile } from '@/components/ui/Riso';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { OpenStatus } from '@/components/ui/OpenStatus';
 import { Tag } from '@/components/ui/Tag';
+import { VaultMap } from '@/components/VaultMap';
 import { useReelsStore } from '@/context/ReelsContext';
 import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
@@ -24,6 +25,7 @@ import {
   ReelItem,
 } from '@/types/reel';
 import { formatAed, formatCompact, platformLabel } from '@/utils/format';
+import { extractMapPins } from '@/utils/mapPins';
 
 export default function ReelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -74,13 +76,17 @@ export default function ReelDetailScreen() {
           </Text>
           <Text style={styles.byline}>
             by {reel.creatorHandle} ·{' '}
-            <Text
-              style={styles.link}
-              accessibilityRole="link"
-              onPress={() => Linking.openURL(reel.sourceUrl)}
-            >
-              open original
-            </Text>
+            {reel.isDemoSeed ? (
+              'demo sample'
+            ) : (
+              <Text
+                style={styles.link}
+                accessibilityRole="link"
+                onPress={() => Linking.openURL(reel.sourceUrl)}
+              >
+                open original
+              </Text>
+            )}
           </Text>
 
           <MetaChips reel={reel} />
@@ -97,7 +103,7 @@ export default function ReelDetailScreen() {
           {reel.details.kind === 'recipe' ? <RecipeBody details={reel.details} /> : null}
           {reel.details.kind === 'place' ? <PlaceBody reel={reel} details={reel.details} /> : null}
           {reel.details.kind === 'course' ? <CourseBody details={reel.details} /> : null}
-          {reel.details.kind === 'itinerary' ? <ItineraryBody details={reel.details} /> : null}
+          {reel.details.kind === 'itinerary' ? <ItineraryBody reel={reel} details={reel.details} /> : null}
 
           {reel.orianeData ? (
             <View style={styles.section}>
@@ -126,7 +132,7 @@ function MetaChips({ reel }: { reel: ReelItem }) {
       d.destination,
       `${d.daysCount} ${d.daysCount === 1 ? 'day' : 'days'}`,
       `${d.stops.length} stops`,
-      `~${formatAed(d.estimatedBudgetAed)}`,
+      d.estimatedBudgetAed > 0 ? `~${formatAed(d.estimatedBudgetAed)}` : 'Budget TBD',
     );
   }
   return (
@@ -220,6 +226,13 @@ function RecipeBody({ details }: { details: RecipeDetails }) {
         </View>
       ) : null}
 
+      {details.ingredients.length === 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Ingredients" />
+          <Text style={styles.emptyNote}>Seer couldn't find an ingredient list in this one yet. Check the original for quantities.</Text>
+        </View>
+      ) : null}
+
       {details.steps.length > 0 ? (
         <View style={styles.section}>
           <SectionHeader title="Steps" />
@@ -240,6 +253,13 @@ function RecipeBody({ details }: { details: RecipeDetails }) {
 function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails }) {
   const gp = reel.orianeData?.googlePlace;
   const extracted = reel.orianeData?.extracted;
+  const galleryPhotos = Array.from(
+    new Set(
+      [...(gp?.photos ?? []), ...(reel.orianeData?.thumbnailMediaUrl ? [reel.orianeData.thumbnailMediaUrl] : [])].filter(Boolean),
+    ),
+  );
+  const amenities = gp?.amenities ?? [];
+  const primaryBookingUrl = details.bookingLinks?.[0]?.url || (gp?.reservable ? gp.websiteUrl || gp.googleMapsUrl : null);
   const hasKnownLocation = Boolean(
     gp?.googleMapsUrl ||
       (details.latitude != null && details.longitude != null) ||
@@ -285,6 +305,14 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
         {mapsUrl ? (
           <PrimaryButton compact label="Google Maps" icon="navigate" onPress={() => Linking.openURL(mapsUrl)} />
         ) : null}
+        {primaryBookingUrl ? (
+          <PrimaryButton
+            compact
+            label={details.placeKind === 'hotel' ? 'Book stay' : 'Reserve'}
+            icon="clock"
+            onPress={() => Linking.openURL(primaryBookingUrl)}
+          />
+        ) : null}
         {gp?.phoneNumber ? (
           <SecondaryButton
             compact
@@ -301,8 +329,37 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
             onPress={() => gp.websiteUrl && Linking.openURL(gp.websiteUrl)}
           />
         ) : null}
-        <SecondaryButton compact label="Reel" icon="play" onPress={() => Linking.openURL(reel.sourceUrl)} />
+        {!reel.isDemoSeed ? (
+          <SecondaryButton compact label="Reel" icon="play" onPress={() => Linking.openURL(reel.sourceUrl)} />
+        ) : null}
       </View>
+
+      {galleryPhotos.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Photos" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoStrip}>
+            {galleryPhotos.map((uri, idx) => (
+              <Image key={`${idx}-${uri}`} source={{ uri }} style={styles.galleryPhoto} resizeMode="cover" />
+            ))}
+          </ScrollView>
+          {gp?.photoAttributions?.length ? (
+            <Text style={styles.caption} numberOfLines={2}>
+              Photos via Google · {gp.photoAttributions.slice(0, 4).join(', ')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {amenities.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Good to know" />
+          <View style={styles.chips}>
+            {amenities.map((item) => (
+              <Tag key={item} label={item} size="md" />
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {extracted && extracted.promos.length > 0 ? (
         <View style={styles.section}>
@@ -346,13 +403,17 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
               onPress={() => Linking.openURL(b.url)}
               style={[styles.listRow, idx > 0 && styles.hairlineTop]}
               accessibilityRole="link"
+              accessibilityLabel={`Book on ${b.provider}, ${formatAed(b.priceAed)} per night, ${b.availabilityNote}`}
             >
               <View style={styles.flex}>
                 <Text style={styles.ingredientName}>{b.provider}</Text>
                 <Text style={styles.caption}>{b.availabilityNote}</Text>
               </View>
               <Text style={styles.price}>{formatAed(b.priceAed)}/night</Text>
-              <Icon name="external" size={16} color={tokens.colors.muted} />
+              <View style={styles.bookPill}>
+                <Text style={styles.bookPillText}>Book</Text>
+                <Icon name="external" size={12} color={tokens.colors.white} />
+              </View>
             </PressScale>
           ))}
         </View>
@@ -405,6 +466,12 @@ function CourseBody({ details }: { details: CourseDetails }) {
           </View>
         </View>
       ) : null}
+      {details.courses.length === 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Courses" />
+          <Text style={styles.emptyNote}>No course links were found in this one yet. Check the original caption.</Text>
+        </View>
+      ) : null}
       {details.courses.length ? (
         <View style={styles.section}>
           <SectionHeader title="Courses" />
@@ -431,10 +498,17 @@ function CourseBody({ details }: { details: CourseDetails }) {
   );
 }
 
-function ItineraryBody({ details }: { details: ItineraryDetails }) {
+function ItineraryBody({ reel, details }: { reel: ReelItem; details: ItineraryDetails }) {
   const days = Array.from(new Set(details.stops.map((s) => s.day))).sort((a, b) => a - b);
+  const pins = useMemo(() => extractMapPins([reel]), [reel]);
   return (
     <>
+      {pins.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Route map" />
+          <VaultMap pins={pins} height={190} />
+        </View>
+      ) : null}
       {days.map((day) => (
         <View key={day} style={styles.section}>
           <SectionHeader title={`Day ${day}`} />
@@ -463,6 +537,32 @@ function ItineraryBody({ details }: { details: ItineraryDetails }) {
 }
 
 const styles = StyleSheet.create({
+  emptyNote: {
+    ...tokens.typography.small,
+    color: tokens.colors.muted,
+  },
+  photoStrip: {
+    gap: 8,
+  },
+  galleryPhoto: {
+    width: 196,
+    height: 132,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.colors.surface2,
+  },
+  bookPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: tokens.colors.tomato,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.pill,
+  },
+  bookPillText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.white,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: tokens.colors.surface1,

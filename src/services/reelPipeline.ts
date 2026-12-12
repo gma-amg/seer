@@ -491,7 +491,12 @@ function buildReelFromOriane(
     locationCity: data.locationCity,
     locationCompleteAddress: data.locationCompleteAddress,
     extracted,
-    googlePlace: data.googlePlace ?? null,
+    googlePlace: data.googlePlace
+      ? {
+          ...data.googlePlace,
+          photos: (data.googlePlace.photos ?? []).map(resolveProxyAssetUrl),
+        }
+      : null,
   };
 
   if (category === 'recipe') {
@@ -633,22 +638,32 @@ export type ProcessReelResult =
       message?: string;
     };
 
-function getOrianeApiUrl(): string {
+function getApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   if (configured) {
-    return `${configured.replace(/\/+$/, '')}/api/oriane/reel`;
+    return configured.replace(/\/+$/, '');
   }
   if (Platform.OS === 'web') {
-    return '/api/oriane/reel';
+    return '';
   }
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     const host = hostUri.split(':')[0];
     if (host) {
-      return `http://${host}:8081/api/oriane/reel`;
+      return `http://${host}:8081`;
     }
   }
-  return 'http://localhost:8081/api/oriane/reel';
+  return 'http://localhost:8081';
+}
+
+function resolveProxyAssetUrl(url: string): string {
+  if (!url.startsWith('/')) return url;
+  const base = getApiBaseUrl();
+  return base ? `${base}${url}` : url;
+}
+
+function getOrianeApiUrl(): string {
+  return `${getApiBaseUrl()}/api/oriane/reel`;
 }
 
 /**

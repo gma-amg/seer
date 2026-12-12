@@ -53,7 +53,8 @@ export function extractMapPins(reels: ReelItem[]): MapPin[] {
         priceLabel,
         latitude: p.latitude,
         longitude: p.longitude,
-        thumbnailUrl: reel.orianeData?.thumbnailMediaUrl ?? null,
+        thumbnailUrl:
+          gp?.photos?.[0] ?? reel.orianeData?.thumbnailMediaUrl ?? null,
         rating: gp?.rating ?? null,
         reviewCount: gp?.userRatingCount ?? null,
         openNow: gp?.openNow ?? null,
