@@ -1,9 +1,12 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { FloatingNav } from '@/components/FloatingNav';
 import { tokens } from '@/theme/tokens';
+import { hasOnboarded } from '@/utils/onboarding';
 
 export default function TabsLayout() {
+  if (!hasOnboarded()) return <Redirect href="/onboarding" />;
+
   return (
     <Tabs
       tabBar={(props) => <FloatingNav {...props} />}

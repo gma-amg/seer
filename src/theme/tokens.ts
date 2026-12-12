@@ -100,6 +100,7 @@ const categoryTheme: Record<ReelCategory, CategoryTheme> = {
 
 export const fonts = {
   display: 'Fraunces_400Regular',
+  displayItalic: 'Fraunces_400Regular_Italic',
   displayMedium: 'Fraunces_500Medium',
   displaySemiBold: 'Fraunces_600SemiBold',
   ui: 'DMSans_400Regular',
@@ -182,6 +183,8 @@ export const tokens = {
     fast: 150,
     base: 250,
     celebrate: 600,
+    /** Soft spring for pieces dropping into place (≈250 ms settle). */
+    drop: { damping: 14, stiffness: 170, mass: 0.9 },
   },
 
   size: {

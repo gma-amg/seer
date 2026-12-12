@@ -11,6 +11,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useReels } from '@/hooks/useReels';
 import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import { setOnboarded } from '@/utils/onboarding';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -47,6 +48,23 @@ export default function ProfileScreen() {
               <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
             </PressScale>
           ))}
+        </View>
+
+        <View style={styles.list}>
+          <PressScale
+            onPress={() => {
+              setOnboarded(false);
+              router.push('/onboarding');
+            }}
+            style={styles.row}
+            accessibilityRole="button"
+          >
+            <View style={styles.dot}>
+              <EyeE size={36} motion="none" />
+            </View>
+            <Text style={styles.rowTitle}>Replay the intro</Text>
+            <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
+          </PressScale>
         </View>
       </ScrollView>
     </SafeAreaView>
