@@ -66,17 +66,28 @@ export function CourseDetailContent({
         ) : null}
 
         <View style={styles.actionRow}>
-          <Pressable
-            style={styles.secondaryBtn}
-            onPress={() => Linking.openURL(reel.sourceUrl)}
-          >
-            <Ionicons
-              name="play-circle-outline"
-              size={15}
-              color={tokens.colors.textPrimary}
-            />
-            <Text style={styles.secondaryBtnText}>Original Reel</Text>
-          </Pressable>
+          {reel.isDemoSeed ? (
+            <View style={styles.secondaryBtn}>
+              <Ionicons
+                name="information-circle-outline"
+                size={15}
+                color={tokens.colors.textMuted}
+              />
+              <Text style={styles.meta}>Demo sample reel</Text>
+            </View>
+          ) : (
+            <Pressable
+              style={styles.secondaryBtn}
+              onPress={() => Linking.openURL(reel.sourceUrl)}
+            >
+              <Ionicons
+                name="play-circle-outline"
+                size={15}
+                color={tokens.colors.textPrimary}
+              />
+              <Text style={styles.secondaryBtnText}>Original Reel</Text>
+            </Pressable>
+          )}
         </View>
       </View>
 

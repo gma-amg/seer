@@ -169,17 +169,19 @@ function PlaceDetailContent({
               <Text style={styles.secondaryBtnText}>Website</Text>
             </Pressable>
           ) : null}
-          <Pressable
-            style={styles.secondaryBtn}
-            onPress={() => Linking.openURL(reel.sourceUrl)}
-          >
-            <Ionicons
-              name="play-circle-outline"
-              size={15}
-              color={tokens.colors.textPrimary}
-            />
-            <Text style={styles.secondaryBtnText}>Reel</Text>
-          </Pressable>
+          {!reel.isDemoSeed ? (
+            <Pressable
+              style={styles.secondaryBtn}
+              onPress={() => Linking.openURL(reel.sourceUrl)}
+            >
+              <Ionicons
+                name="play-circle-outline"
+                size={15}
+                color={tokens.colors.textPrimary}
+              />
+              <Text style={styles.secondaryBtnText}>Reel</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
