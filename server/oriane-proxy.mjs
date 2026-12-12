@@ -486,7 +486,7 @@ function hasStrongPlaceSignal(normalized) {
     .join(' ')
     .toLowerCase();
   if (text.includes('📍')) return true;
-  return /\b(restaurant|cafe|bakery|bistro|hotel|resort|brunch|menu|buffet|dine|reservation|rooftop|coffee shop|pastry)\b/.test(
+  return /\b(restaurant|cafe|bakery|bistro|hotel|resort|staycation|wheretoeat|dubairestaurant|brunch|dinner|coffee|menu|buffet|dine|reservation|rooftop|opening|pastry)\b/.test(
     text,
   );
 }
