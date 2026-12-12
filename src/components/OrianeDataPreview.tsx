@@ -300,18 +300,6 @@ export function OrianeDataPreview({
         </View>
       ) : null}
 
-      {data.onScreenText.length > 0 ? (
-        <View style={styles.block}>
-          <Text style={styles.blockLabel}>On-Screen Text</Text>
-          <Text style={styles.blockBody}>
-            {data.onScreenText
-              .map((txt) => txt.replace(/\s+/g, ' ').trim())
-              .filter(Boolean)
-              .join(' ')}
-          </Text>
-        </View>
-      ) : null}
-
       {data.hashtags.length > 0 ? (
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Hashtags</Text>
