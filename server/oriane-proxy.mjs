@@ -314,9 +314,18 @@ function buildGooglePlaceQuery(normalized) {
     if (next && /\d/.test(next)) {
       return `${cleaned} ${next}`.slice(0, 120);
     }
-    if (cleaned) return cleaned.slice(0, 120);
+    if (cleaned.length >= 3) return cleaned.slice(0, 120);
   }
-  const brandHandle = (normalized.mentions?.[0] || normalized.visualTags?.[0] || '')
+  const handleCandidates = [
+    ...(normalized.mentions || []),
+    ...(normalized.visualTags || []),
+  ].filter(
+    (h) =>
+      typeof h === 'string' &&
+      h.startsWith('@') &&
+      h.toLowerCase() !== (normalized.profileHandle || '').toLowerCase(),
+  );
+  const brandHandle = (handleCandidates[0] || '')
     .replace(/^@/, '')
     .replace(/_/g, ' ')
     .trim();
@@ -324,7 +333,7 @@ function buildGooglePlaceQuery(normalized) {
     normalized.locationCompleteAddress ||
     [normalized.locationName, normalized.locationCity].filter(Boolean).join(' ');
   const combined = [brandHandle, loc].filter(Boolean).join(' ').trim();
-  if (combined.length >= 3) return combined.slice(0, 120);
+  if (combined.length >= 3 && (brandHandle || loc)) return combined.slice(0, 120);
   return null;
 }
 
