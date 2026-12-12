@@ -1,0 +1,122 @@
+export type ReelCategory = 'recipe' | 'course' | 'place' | 'itinerary';
+
+export type ReelPlatform = 'instagram' | 'tiktok';
+
+export type PlaceKind = 'restaurant' | 'hotel' | 'attraction';
+
+export interface IngredientItem {
+  name: string;
+  quantity: string;
+  estimatedAed: number;
+  deliveryLinks: {
+    app: 'Talabat' | 'Noon Minutes' | 'Instashop' | 'Careem Quik';
+    estimatedAed?: number;
+    url: string;
+  }[];
+}
+
+export interface RecipeDetails {
+  kind: 'recipe';
+  prepMinutes: number;
+  servings: number;
+  estimatedTotalAed: number;
+  ingredients: IngredientItem[];
+  steps: string[];
+}
+
+export interface CourseEntry {
+  title: string;
+  provider: string;
+  audience: string;
+  duration: string;
+  costLabel: string;
+  url: string;
+}
+
+export interface CourseDetails {
+  kind: 'course';
+  topic: string;
+  courses: CourseEntry[];
+  keyTakeaways: string[];
+}
+
+export interface PlaceDetails {
+  kind: 'place';
+  placeKind: PlaceKind;
+  placeName: string;
+  area: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  googleMapsUrl: string;
+  // Restaurant-specific
+  averageSpendAed?: number;
+  menuHighlights?: { item: string; priceAed: number }[];
+  // Hotel-specific
+  nightlyRateAed?: number;
+  bookingLinks?: {
+    provider: 'Booking.com' | 'Agoda';
+    priceAed: number;
+    availabilityNote: string;
+    url: string;
+  }[];
+}
+
+export interface ItineraryStop {
+  id: string;
+  day: number;
+  timeSlot: string;
+  title: string;
+  area: string;
+  note: string;
+  estimatedAed: number;
+  latitude: number;
+  longitude: number;
+}
+
+export interface ItineraryDetails {
+  kind: 'itinerary';
+  destination: string;
+  daysCount: number;
+  estimatedBudgetAed: number;
+  stops: ItineraryStop[];
+}
+
+export type ReelDetails =
+  | RecipeDetails
+  | CourseDetails
+  | PlaceDetails
+  | ItineraryDetails;
+
+export interface ReelItem {
+  id: string;
+  title: string;
+  summary: string;
+  category: ReelCategory;
+  platform: ReelPlatform;
+  creatorHandle: string;
+  sourceUrl: string;
+  savedAt: string;
+  orianeIndexed: boolean;
+  /** Short badge metric displayed on the Vault card (e.g. "AED 58 est.", "4 stops") */
+  highlightMeta: string;
+  details: ReelDetails;
+}
+
+export const CATEGORY_LABELS: Record<ReelCategory, string> = {
+  recipe: 'Recipe',
+  course: 'Courses',
+  place: 'Place',
+  itinerary: 'Itinerary',
+};
+
+export const CATEGORY_FILTER_OPTIONS: {
+  key: 'all' | ReelCategory;
+  label: string;
+}[] = [
+  { key: 'all', label: 'All' },
+  { key: 'recipe', label: 'Recipes' },
+  { key: 'course', label: 'Courses' },
+  { key: 'place', label: 'Places' },
+  { key: 'itinerary', label: 'Itineraries' },
+];

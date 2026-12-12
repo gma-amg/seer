@@ -1,0 +1,34 @@
+import React from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MobileFrame } from '@/components/MobileFrame';
+import { tokens } from '@/theme/tokens';
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <MobileFrame>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: tokens.colors.background },
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="reel/[id]"
+            options={{
+              headerShown: true,
+              headerTitle: 'Reel Detail',
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: tokens.colors.surface },
+              headerTintColor: tokens.colors.textPrimary,
+            }}
+          />
+        </Stack>
+      </MobileFrame>
+    </SafeAreaProvider>
+  );
+}
