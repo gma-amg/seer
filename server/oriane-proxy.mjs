@@ -365,7 +365,6 @@ async function lookupGooglePlace(query, coords) {
       },
       body: JSON.stringify(body),
     });
-    clearTimeout(timer);
     const json = await res.json().catch(() => null);
     if (!res.ok) {
       return {
@@ -412,11 +411,12 @@ async function lookupGooglePlace(query, coords) {
       error: null,
     };
   } catch (err) {
-    clearTimeout(timer);
     return {
       place: null,
       error: err instanceof Error ? err.message : 'Google Places lookup failed',
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
