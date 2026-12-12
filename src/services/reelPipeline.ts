@@ -353,8 +353,8 @@ function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
   for (const line of lines) {
     if (!promoPattern.test(line)) continue;
     const cleaned = line
-      .replace(/^[\p{Emoji}\p{Extended_Pictographic}\s•\-–—✨🎉🔥💥]+/gu, '')
-      .replace(/[\p{Emoji}\p{Extended_Pictographic}\s✨🎉🔥💥]+$/gu, '')
+      .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s•\-–—]+/gu, '')
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/gu, '')
       .trim();
     if (!cleaned || cleaned.length < 6) continue;
     const key = cleaned.toLowerCase();
@@ -377,7 +377,7 @@ function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
     /^(.{2,60}?)\s*[–—\-:|]\s*((?:AED|USD|SGD|EUR|GBP|SAR|QAR|DHS?|\$|£|€)\s?\d+(?:[.,]\d{1,2})?(?:\s*(?:AED|SGD|USD|DHS?))?)$/i;
   for (const line of lines) {
     const cleaned = line
-      .replace(/^[\p{Emoji}\p{Extended_Pictographic}\s•*]+/gu, '')
+      .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s•*]+/gu, '')
       .trim();
     const match = cleaned.match(priceLinePattern);
     if (!match) continue;
@@ -396,7 +396,7 @@ function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
   for (const line of lines) {
     if (hoursPattern.test(line)) {
       const cleaned = line
-        .replace(/^[\p{Emoji}\p{Extended_Pictographic}\s]+/gu, '')
+        .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/gu, '')
         .trim();
       if (cleaned) openingHours.push(cleaned);
       if (openingHours.length >= 2) break;
@@ -408,7 +408,7 @@ function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
   for (const line of lines) {
     if (/\b(?:mrt|metro|station|tram|bus\s+stop)\b/i.test(line)) {
       transit = line
-        .replace(/^[\p{Emoji}\p{Extended_Pictographic}\s]+/gu, '')
+        .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/gu, '')
         .trim();
       break;
     }
