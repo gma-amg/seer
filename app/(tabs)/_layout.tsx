@@ -48,19 +48,6 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="map"
-        options={{
-          title: 'Map',
-          tabBarIcon: ({ focused, size }) => (
-            <Ionicons
-              name="map-outline"
-              size={size}
-              color={focused ? tokens.colors.accent : tokens.colors.textMuted}
-            />
-          ),
-        }}
-      />
     </Tabs>
   );
 }

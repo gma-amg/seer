@@ -14,9 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { CategoryFolderCard } from '@/components/CategoryFolderCard';
 import { ReelCard } from '@/components/ReelCard';
 import { StateView } from '@/components/StateView';
+import { VaultMap } from '@/components/VaultMap';
 import { useReels } from '@/hooks/useReels';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
+import { extractMapPins } from '@/utils/mapPins';
 
 const FOLDER_ORDER: ReelCategory[] = ['recipe', 'course', 'place', 'itinerary'];
 
@@ -45,6 +47,8 @@ export default function VaultScreen() {
     }
     return map;
   }, [reels]);
+
+  const mapPins = useMemo(() => extractMapPins(reels), [reels]);
 
   const handleOpenFolder = (category: ReelCategory) => {
     router.push(`/folder/${category}`);
@@ -185,6 +189,30 @@ export default function VaultScreen() {
               />
             </View>
           </View>
+
+          <View style={styles.mapSection}>
+            <View style={styles.mapSectionHeader}>
+              <Text style={styles.sectionLabelInline}>Saved Places Map</Text>
+              <Pressable
+                onPress={() => router.push('/map')}
+                style={styles.expandButton}
+                accessibilityRole="button"
+                accessibilityLabel="Expand map"
+              >
+                <Text style={styles.expandButtonText}>Expand</Text>
+                <Ionicons
+                  name="expand-outline"
+                  size={13}
+                  color={tokens.colors.textPrimary}
+                />
+              </Pressable>
+            </View>
+            <VaultMap
+              pins={mapPins}
+              height={210}
+              onOpenReel={(reelId) => router.push(`/reel/${reelId}`)}
+            />
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -272,6 +300,36 @@ const styles = StyleSheet.create({
   folderRow: {
     flexDirection: 'row',
     gap: tokens.spacing.md,
+  },
+  mapSection: {
+    marginTop: tokens.spacing.xl,
+    gap: tokens.spacing.sm,
+  },
+  mapSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionLabelInline: {
+    ...tokens.typography.caption,
+    color: tokens.colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  expandButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.sm,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    backgroundColor: tokens.colors.surface,
+  },
+  expandButtonText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
   },
   listContent: {
     padding: tokens.spacing.lg,

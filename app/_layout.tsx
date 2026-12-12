@@ -28,6 +28,16 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="map"
+            options={{
+              headerShown: true,
+              headerTitle: 'Saved Places Map',
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: tokens.colors.surface },
+              headerTintColor: tokens.colors.textPrimary,
+            }}
+          />
+          <Stack.Screen
             name="reel/[id]"
             options={{
               headerShown: true,
