@@ -631,7 +631,7 @@ export function createFallbackReel(input: {
       highlightMeta: '1 day · Manual itinerary',
       details: {
         kind: 'itinerary',
-        destination: 'Dubai',
+        destination: '',
         daysCount: 1,
         estimatedBudgetAed: 0,
         stops: [
@@ -640,7 +640,7 @@ export function createFallbackReel(input: {
             day: 1,
             timeSlot: 'Flexible',
             title: cleanTitle,
-            area: 'Dubai',
+            area: '',
             note: cleanNotes,
             estimatedAed: 0,
           },
@@ -664,9 +664,9 @@ export function createFallbackReel(input: {
       kind: 'place',
       placeKind: 'restaurant',
       placeName: cleanTitle,
-      area: 'Dubai',
-      city: 'Dubai',
-      googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(cleanTitle + ' Dubai')}`,
+      area: '',
+      city: '',
+      googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(cleanTitle)}`,
     },
   };
 }

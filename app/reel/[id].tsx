@@ -200,7 +200,7 @@ export default function ReelDetailScreen() {
         <>
           <Text style={styles.section}>{detail.placeName}</Text>
           <Text style={styles.body}>
-            {detail.area}, {detail.city}
+            {[detail.area, detail.city].filter(Boolean).join(', ') || 'Location not added yet'}
           </Text>
           <Text style={styles.heading}>{reel.highlightMeta}</Text>
           <Pressable
@@ -243,7 +243,7 @@ export default function ReelDetailScreen() {
       {detail.kind === 'itinerary' && (
         <>
           <View style={styles.chips}>
-            <Tag text={detail.destination} />
+            {detail.destination ? <Tag text={detail.destination} /> : null}
             {detail.estimatedBudgetAed > 0 && <Tag text={detail.daysCount + ' days'} />}
           </View>
           <Text style={styles.heading}>
