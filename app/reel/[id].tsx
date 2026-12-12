@@ -618,7 +618,7 @@ function ItineraryBody({ reel, details }: { reel: ReelItem; details: ItineraryDe
                     {stop.area} · {stop.note}
                   </Text>
                 </View>
-                <Text style={styles.price}>{stop.estimatedAed > 0 ? formatAed(stop.estimatedAed) : 'Free'}</Text>
+                <Text style={styles.price}>{stop.estimatedAed > 0 ? formatAed(stop.estimatedAed) : 'TBD'}</Text>
               </View>
             ))}
         </View>
