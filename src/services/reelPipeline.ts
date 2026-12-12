@@ -414,22 +414,21 @@ function extractInsightsFromOriane(data: OrianeApiPayload): ExtractedInsights {
     }
   }
 
-  // 5. Exact address (line with 📍 or street + unit/postal)
+  // 5. Exact address (line with 📍 + street/unit/number/comma)
   let exactAddress: string | undefined;
+  const addressCue =
+    /\b(?:street|st|road|rd|ave|avenue|blvd|boulevard|mall|tower|plaza|lane|drive|way|singapore|dubai|abu\s+dhabi)\b/i;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (line.includes('📍')) {
       const cleaned = line.replace(/📍/g, '').trim();
       const next = lines[i + 1];
-      if (
-        next &&
-        /\d/.test(next) &&
-        /\b(?:street|st|road|rd|ave|avenue|blvd|boulevard|mall|tower|plaza|lane|drive|way|singapore|dubai|abu\s+dhabi)\b/i.test(
-          next,
-        )
-      ) {
+      if (next && /\d/.test(next) && addressCue.test(next)) {
         exactAddress = `${cleaned} · ${next.trim()}`;
-      } else if (cleaned) {
+      } else if (
+        cleaned &&
+        ((/\d/.test(cleaned) && addressCue.test(cleaned)) || cleaned.includes(','))
+      ) {
         exactAddress = cleaned;
       }
       break;
