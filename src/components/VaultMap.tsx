@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { tokens } from '@/theme/tokens';
@@ -10,8 +10,17 @@ interface VaultMapProps {
   onOpenReel: (reelId: string) => void;
 }
 
+function escapeJsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
-  const safePins = JSON.stringify(
+  const safePins = escapeJsonForScript(
     pins.map((p) => ({
       id: p.id,
       title: p.title,
@@ -22,7 +31,7 @@ function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
       lng: p.longitude,
     })),
   );
-  const safeSelected = JSON.stringify(selectedId);
+  const safeSelected = escapeJsonForScript(selectedId);
 
   return `<!DOCTYPE html>
 <html>
@@ -112,6 +121,8 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
   const [selectedPinId, setSelectedPinId] = useState<string | null>(
     pins[0]?.id ?? null,
   );
+  const selectedIdRef = useRef<string | null>(selectedPinId);
+  selectedIdRef.current = selectedPinId;
 
   useEffect(() => {
     if (pins.length === 0) {
@@ -144,11 +155,14 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
     [pins, selectedPinId],
   );
 
-  // Build HTML once per pin list change so clicking a pin doesn't reload the iframe
-  const mapHtml = useMemo(
-    () => buildLeafletHtml(pins, pins[0]?.id ?? null),
-    [pins],
-  );
+  // Build HTML once per pin list change, preserving the currently selected pin if still present
+  const mapHtml = useMemo(() => {
+    const preservedId =
+      selectedIdRef.current && pins.some((p) => p.id === selectedIdRef.current)
+        ? selectedIdRef.current
+        : (pins[0]?.id ?? null);
+    return buildLeafletHtml(pins, preservedId);
+  }, [pins]);
 
   return (
     <View style={styles.wrapper}>
@@ -157,6 +171,7 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
           React.createElement('iframe', {
             title: 'Saved Places Map',
             srcDoc: mapHtml,
+            sandbox: 'allow-scripts',
             style: {
               width: '100%',
               height: '100%',
