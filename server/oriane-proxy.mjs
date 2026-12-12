@@ -104,6 +104,7 @@ function extractReelRef(rawUrl) {
         platform: 'tiktok',
         platformId: segments[idx + 1],
         url: parsed.toString(),
+        isShortLink: false,
       };
     }
     if ((host === 'vm.tiktok.com' || host === 'vt.tiktok.com') && segments[0]) {
@@ -111,6 +112,7 @@ function extractReelRef(rawUrl) {
         platform: 'tiktok',
         platformId: segments[0],
         url: parsed.toString(),
+        isShortLink: true,
       };
     }
     if (segments[0]?.toLowerCase() === 't' && segments[1]) {
@@ -118,12 +120,57 @@ function extractReelRef(rawUrl) {
         platform: 'tiktok',
         platformId: segments[1],
         url: parsed.toString(),
+        isShortLink: true,
       };
     }
     return null;
   }
 
   return null;
+}
+
+function isAllowedSocialHost(hostname) {
+  const host = hostname.toLowerCase().replace(/^www\./, '');
+  return (
+    host === 'instagram.com' ||
+    host === 'instagr.am' ||
+    host.endsWith('.instagram.com') ||
+    host === 'tiktok.com' ||
+    host.endsWith('.tiktok.com')
+  );
+}
+
+async function resolveShortLink(ref) {
+  if (!ref.isShortLink) return ref;
+  let currentUrl = ref.url;
+  for (let hop = 0; hop < 5; hop += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(currentUrl, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; SeerBot/1.0)',
+        },
+      });
+      clearTimeout(timer);
+      const location = res.headers.get('location');
+      if (!location || res.status < 300 || res.status >= 400) break;
+      const nextUrl = new URL(location, currentUrl);
+      if (!isAllowedSocialHost(nextUrl.hostname)) break;
+      const nextRef = extractReelRef(nextUrl.toString());
+      if (nextRef && !nextRef.isShortLink) {
+        return nextRef;
+      }
+      currentUrl = nextUrl.toString();
+    } catch {
+      clearTimeout(timer);
+      break;
+    }
+  }
+  return ref;
 }
 
 async function orianePost(path, body) {
@@ -222,13 +269,15 @@ async function handleOrianeReel(req, res) {
 
   const rawUrl =
     body && typeof body === 'object' && !Array.isArray(body) ? body.url : null;
-  const ref = extractReelRef(rawUrl);
-  if (!ref) {
+  const initialRef = extractReelRef(rawUrl);
+  if (!initialRef) {
     return sendJson(res, 400, {
       ok: false,
       error: 'Invalid Instagram or TikTok reel/video URL.',
     });
   }
+
+  const ref = await resolveShortLink(initialRef);
 
   try {
     // 1. Check Oriane's index first (fast, no acquisition wait)
