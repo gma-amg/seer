@@ -18,6 +18,7 @@ export function extractMapPins(reels: ReelItem[]): MapPin[] {
   for (const reel of reels) {
     if (reel.details.kind === 'place') {
       const p = reel.details;
+      if (p.latitude == null || p.longitude == null) continue;
       const kindLabel =
         p.placeKind === 'restaurant'
           ? 'Restaurant'
@@ -43,6 +44,7 @@ export function extractMapPins(reels: ReelItem[]): MapPin[] {
       });
     } else if (reel.details.kind === 'itinerary') {
       for (const stop of reel.details.stops) {
+        if (stop.latitude == null || stop.longitude == null) continue;
         pins.push({
           id: `pin-${reel.id}-${stop.id}`,
           reelId: reel.id,

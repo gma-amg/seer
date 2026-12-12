@@ -498,8 +498,6 @@ export function createFallbackReel(input: {
             area: 'Dubai',
             note: cleanNotes,
             estimatedAed: 0,
-            latitude: 25.2048,
-            longitude: 55.2708,
           },
         ],
       },
@@ -523,8 +521,6 @@ export function createFallbackReel(input: {
       placeName: cleanTitle,
       area: 'Dubai',
       city: 'Dubai',
-      latitude: 25.2048,
-      longitude: 55.2708,
       googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(cleanTitle + ' Dubai')}`,
     },
   };

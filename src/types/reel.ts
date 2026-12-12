@@ -46,8 +46,8 @@ export interface PlaceDetails {
   placeName: string;
   area: string;
   city: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   googleMapsUrl: string;
   // Restaurant-specific
   averageSpendAed?: number;
@@ -70,8 +70,8 @@ export interface ItineraryStop {
   area: string;
   note: string;
   estimatedAed: number;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface ItineraryDetails {
