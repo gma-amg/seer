@@ -37,34 +37,112 @@ export const SAMPLE_DEMO_URLS: SampleReelOption[] = [
 ];
 
 export function detectPlatform(rawUrl: string): ReelPlatform | null {
-  const normalized = rawUrl.trim().toLowerCase();
-  if (
-    normalized.includes('instagram.com/') ||
-    normalized.includes('instagr.am/')
-  ) {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(
+      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    );
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  if (host === 'instagram.com' || host === 'instagr.am' || host.endsWith('.instagram.com')) {
     return 'instagram';
   }
-  if (normalized.includes('tiktok.com/')) {
+  if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
     return 'tiktok';
   }
   return null;
 }
 
+export function extractReelIdentifier(
+  rawUrl: string,
+): { platform: ReelPlatform; platformId: string; url: string } | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(
+      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    );
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const segments = parsed.pathname.split('/').filter(Boolean);
+
+  if (host === 'instagram.com' || host === 'instagr.am' || host.endsWith('.instagram.com')) {
+    const typeIdx = segments.findIndex((s) =>
+      ['reel', 'reels', 'p', 'tv'].includes(s.toLowerCase()),
+    );
+    if (typeIdx !== -1 && segments[typeIdx + 1]) {
+      return {
+        platform: 'instagram',
+        platformId: segments[typeIdx + 1],
+        url: parsed.toString(),
+      };
+    }
+    return null;
+  }
+
+  if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+    // Standard: /@handle/video/740192837465 or /@handle/photo/740192837465
+    const videoIdx = segments.findIndex((s) =>
+      ['video', 'photo', 'v'].includes(s.toLowerCase()),
+    );
+    if (videoIdx !== -1 && segments[videoIdx + 1]) {
+      return {
+        platform: 'tiktok',
+        platformId: segments[videoIdx + 1],
+        url: parsed.toString(),
+      };
+    }
+    // Short links: vm.tiktok.com/<code>, vt.tiktok.com/<code>, tiktok.com/t/<code>
+    if ((host === 'vm.tiktok.com' || host === 'vt.tiktok.com') && segments[0]) {
+      return {
+        platform: 'tiktok',
+        platformId: segments[0],
+        url: parsed.toString(),
+      };
+    }
+    if (segments[0]?.toLowerCase() === 't' && segments[1]) {
+      return {
+        platform: 'tiktok',
+        platformId: segments[1],
+        url: parsed.toString(),
+      };
+    }
+    return null;
+  }
+
+  return null;
+}
+
 export function validateReelUrl(
   rawUrl: string,
-): { valid: true; platform: ReelPlatform; url: string } | { valid: false; error: string } {
+):
+  | { valid: true; platform: ReelPlatform; platformId: string; url: string }
+  | { valid: false; error: string } {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return { valid: false, error: 'Paste an Instagram or TikTok reel link.' };
   }
-  const platform = detectPlatform(trimmed);
-  if (!platform) {
+  const extracted = extractReelIdentifier(trimmed);
+  if (!extracted) {
     return {
       valid: false,
-      error: 'Link must be an Instagram or TikTok video/reel URL.',
+      error:
+        'Paste a specific Instagram reel/post link (/reel/ or /p/) or TikTok video link (/video/).',
     };
   }
-  return { valid: true, platform, url: trimmed };
+  return {
+    valid: true,
+    platform: extracted.platform,
+    platformId: extracted.platformId,
+    url: extracted.url,
+  };
 }
 
 function delay(ms: number) {
