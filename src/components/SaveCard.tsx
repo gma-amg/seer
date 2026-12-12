@@ -1,44 +1,64 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PressScale } from '@/components/ui/Buttons';
 import { EyeE } from '@/components/ui/EyeE';
-import { LineArt } from '@/components/ui/LineArt';
-import { Tag } from '@/components/ui/Tag';
-import { COLLECTION_META, wellArt } from '@/theme/categories';
+import { Icon } from '@/components/ui/Icon';
+import { RisoTile } from '@/components/ui/Riso';
+import { COLLECTION_META, saveTagLabel } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelItem } from '@/types/reel';
 import { saveCaption } from '@/utils/format';
 
+const WELL = 128;
+
 interface SaveCardProps {
   reel: ReelItem;
   onPress: (reel: ReelItem) => void;
+  /** Position in the row; shown as "01", "02"… */
+  index?: number;
   width?: number;
 }
 
-/** "Recently saved" card: tinted well with line art + tag, title and caption. */
-export function SaveCard({ reel, onPress, width = 150 }: SaveCardProps) {
+/** "Recently saved" recipe-style card: riso print (or real thumbnail), number pill, heart, tag, title. */
+export function SaveCard({ reel, onPress, index = 0, width = 168 }: SaveCardProps) {
   const theme = tokens.colors.category[reel.category];
-  const { art, color } = wellArt(reel.category);
+  const [loved, setLoved] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const thumb = reel.orianeData?.thumbnailMediaUrl;
+  const isNew = Date.now() - new Date(reel.savedAt).getTime() < 10 * 60 * 1000;
+
   return (
-    <PressScale
-      onPress={() => onPress(reel)}
-      style={[styles.card, { width }]}
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${reel.title}`}
-    >
-      <View style={[styles.well, { backgroundColor: theme.well }]}>
-        <LineArt name={art} color={color} width={width - 2} height={110} strokeWidth={1.4} />
-        <Tag label={COLLECTION_META[reel.category].singular} category={reel.category} style={styles.tag} />
-      </View>
-      <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
-          {reel.title}
-        </Text>
-        <Text style={styles.caption} numberOfLines={1}>
-          {saveCaption(reel)}
-        </Text>
-      </View>
-    </PressScale>
+    <View style={{ width }}>
+      <PressScale
+        onPress={() => onPress(reel)}
+        style={[styles.card, { width }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${reel.title}`}
+      >
+        <View style={styles.well}>
+          {thumb && !thumbFailed ? (
+            <Image source={{ uri: thumb }} style={styles.photo} resizeMode="cover" onError={() => setThumbFailed(true)} />
+          ) : (
+            <RisoTile art={COLLECTION_META[reel.category].art} width={width} height={WELL} />
+          )}
+          <NumberPill label={isNew ? 'NEW' : String(index + 1).padStart(2, '0')} />
+        </View>
+        <View style={styles.body}>
+          <View style={[styles.pill, { backgroundColor: theme.pill.bg }]}>
+            <Text style={[styles.pillText, { color: theme.pill.text }]} numberOfLines={1}>
+              {saveTagLabel(reel).toUpperCase()}
+            </Text>
+          </View>
+          <Text style={styles.title} numberOfLines={2}>
+            {reel.title}
+          </Text>
+          <Text style={styles.caption} numberOfLines={1}>
+            {saveCaption(reel)}
+          </Text>
+        </View>
+      </PressScale>
+      <HeartButton loved={loved} onToggle={() => setLoved((v) => !v)} title={reel.title} />
+    </View>
   );
 }
 
@@ -49,8 +69,8 @@ interface ProcessingCardProps {
   onPress?: () => void;
 }
 
-/** Placeholder card while Seer reads a save: scanning eye-e + butter chip. */
-export function ProcessingSaveCard({ title, caption, width = 150, onPress }: ProcessingCardProps) {
+/** Placeholder card while Seer reads a save: paper tile with the reading eye-e. */
+export function ProcessingSaveCard({ title, caption, width = 168, onPress }: ProcessingCardProps) {
   return (
     <PressScale
       onPress={onPress}
@@ -58,11 +78,15 @@ export function ProcessingSaveCard({ title, caption, width = 150, onPress }: Pro
       accessibilityRole="button"
       accessibilityLabel={`Seer is reading ${title}`}
     >
-      <View style={[styles.well, styles.processingWell]}>
-        <EyeE size={44} motion="scan" />
-        <Tag label="Seer is reading…" variant="reading" style={styles.tag} />
+      <View style={[styles.well, styles.center]}>
+        <RisoTile art="pending" width={width} height={WELL} style={StyleSheet.absoluteFill} />
+        <EyeE size={46} motion="scan" />
+        <NumberPill label="NEW" />
       </View>
       <View style={styles.body}>
+        <View style={[styles.pill, { backgroundColor: tokens.colors.butterTint }]}>
+          <Text style={[styles.pillText, { color: tokens.colors.cocoa }]}>READING…</Text>
+        </View>
         <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
@@ -71,6 +95,29 @@ export function ProcessingSaveCard({ title, caption, width = 150, onPress }: Pro
         </Text>
       </View>
     </PressScale>
+  );
+}
+
+function NumberPill({ label }: { label: string }) {
+  return (
+    <View style={styles.num}>
+      <Text style={styles.numText}>{label}</Text>
+    </View>
+  );
+}
+
+function HeartButton({ loved, onToggle, title }: { loved: boolean; onToggle: () => void; title: string }) {
+  return (
+    <Pressable
+      onPress={onToggle}
+      hitSlop={9}
+      style={styles.heart}
+      accessibilityRole="button"
+      accessibilityLabel={loved ? `Unfavourite ${title}` : `Favourite ${title}`}
+      accessibilityState={{ selected: loved }}
+    >
+      <Icon name="heart" size={13} color={tokens.colors.tomato} strokeWidth={2} filled={loved} />
+    </Pressable>
   );
 }
 
@@ -83,29 +130,68 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   well: {
-    height: 110,
+    height: WELL,
+    overflow: 'hidden',
+    backgroundColor: tokens.riso.tiles.pending,
+  },
+  center: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  processingWell: {
-    backgroundColor: tokens.colors.processingWell,
+  photo: {
+    width: '100%',
+    height: '100%',
   },
-  tag: {
+  num: {
     position: 'absolute',
     left: 10,
-    bottom: 10,
+    top: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.white,
+  },
+  numText: {
+    fontFamily: tokens.fonts.uiBold,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 0.8,
+    color: tokens.colors.ink,
+  },
+  heart: {
+    position: 'absolute',
+    right: 10,
+    top: 8,
+    width: 26,
+    height: 26,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 12,
-    gap: 4,
+    paddingTop: 12,
+    paddingBottom: 14,
+    gap: 6,
     flex: 1,
   },
+  pill: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: tokens.radius.pill,
+  },
+  pillText: {
+    fontFamily: tokens.fonts.uiBold,
+    fontSize: 9,
+    lineHeight: 12,
+    letterSpacing: 1.08,
+  },
   title: {
-    ...tokens.typography.cardTitle,
+    ...tokens.typography.title,
     color: tokens.colors.ink,
-    minHeight: 38,
   },
   caption: {
     ...tokens.typography.caption,

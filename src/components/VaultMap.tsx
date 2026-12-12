@@ -6,6 +6,8 @@ import { OpenStatus } from '@/components/ui/OpenStatus';
 import { tokens } from '@/theme/tokens';
 import { formatCompact } from '@/utils/format';
 import { MapPin } from '@/utils/mapPins';
+import { RisoTile } from '@/components/ui/Riso';
+import { COLLECTION_META } from '@/theme/categories';
 
 interface VaultMapProps {
   pins: MapPin[];
@@ -43,29 +45,10 @@ function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F0EB; }
-    .seer-pin {
-      width: 30px;
-      height: 30px;
-      border-radius: 999px;
-      background: #FFFFFF;
-      border: 1.5px solid #2F4DB0;
-      box-shadow: 0 6px 14px rgba(43,33,29,0.12);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.15s ease;
-    }
-    .seer-pin svg { width: 15px; height: 15px; }
-    .seer-pin.place { border-color: #2F4DB0; color: #2F4DB0; }
-    .seer-pin.itinerary { border-color: #C9A227; color: #2B211D; }
-    .seer-pin.selected {
-      transform: scale(1.18);
-      background: #2B211D;
-      border-color: #2B211D;
-      color: #FFFFFF;
-      z-index: 999;
-    }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F4F1EC; }
+    .seer-pin { width: 30px; height: 38px; transition: transform 0.15s ease; transform-origin: 50% 100%; filter: drop-shadow(0 4px 4px rgba(43,33,29,0.25)); }
+    .seer-pin svg { display: block; width: 30px; height: 38px; }
+    .seer-pin.selected { transform: scale(1.2); z-index: 999; }
     .leaflet-control-attribution { font-size: 9px !important; background: rgba(255,255,255,0.7) !important; }
     .leaflet-bar { border: 1px solid #ECE8E2 !important; box-shadow: none !important; border-radius: 14px !important; overflow: hidden; }
     .leaflet-bar a { color: #2B211D !important; }
@@ -88,14 +71,18 @@ function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
     const markers = {};
 
     function makeIcon(pin, isSelected) {
+      const fill = isSelected ? '#2B211D' : pin.category === 'place' ? '#2F4DB0' : '#F5CE5A';
+      const stroke = isSelected ? '#FFFFFF' : pin.category === 'place' ? '#2F4DB0' : '#2B211D';
       const glyph = pin.category === 'place'
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>';
+        ? '<path d="M11 11 h7 v3.5 a3.5 3.5 0 0 1 -7 0 z M18 12 h1.2 a1.6 1.6 0 0 1 0 3.2 H18" fill="none" stroke="' + (isSelected ? '#2B211D' : stroke) + '" stroke-width="1.4" stroke-linecap="round"/>'
+        : '<path d="M10 14 l10 -4 -4 10 -1.6 -4.4 z" fill="none" stroke="#2B211D" stroke-width="1.3" stroke-linejoin="round"/>';
       return L.divIcon({
         className: '',
-        html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + glyph + '</div>',
-        iconSize: [30, 30],
-        iconAnchor: [15, 15]
+        html: '<div class="seer-pin' + (isSelected ? ' selected' : '') + '"><svg viewBox="0 0 30 38">'
+          + '<path d="M15 37 C 15 37, 2 22, 2 14 A13 13 0 0 1 28 14 C 28 22, 15 37, 15 37 Z" fill="' + fill + '" stroke="#FFFFFF" stroke-width="2.5"/>'
+          + '<circle cx="15" cy="14" r="8" fill="#FFFFFF"/>' + glyph + '</svg></div>',
+        iconSize: [30, 38],
+        iconAnchor: [15, 37]
       });
     }
 
@@ -198,11 +185,11 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
 
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { borderColor: tokens.colors.category.place.ring }]} />
+          <View style={[styles.legendDot, { backgroundColor: tokens.colors.cobalt, borderColor: tokens.colors.cobalt }]} />
           <Text style={styles.legendText}>Places</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { borderColor: tokens.colors.category.itinerary.ring }]} />
+          <View style={[styles.legendDot, { backgroundColor: tokens.riso.inks.yellow, borderColor: tokens.riso.inks.yellow }]} />
           <Text style={styles.legendText}>Trip stops</Text>
         </View>
         <Text style={styles.legendCount}>{pins.length} pins</Text>
@@ -229,11 +216,7 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
                   { backgroundColor: tokens.colors.category[selectedPin.category].well },
                 ]}
               >
-                <Icon
-                  name={selectedPin.category === 'place' ? 'pin' : 'navigate'}
-                  size={20}
-                  color={selectedPin.category === 'place' ? tokens.colors.cobalt : tokens.colors.ink}
-                />
+                <RisoTile art={COLLECTION_META[selectedPin.category].art} width={48} height={48} />
               </View>
             )}
             <View style={styles.selectedInfo}>
@@ -399,8 +382,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: tokens.radius.thumb,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
   },
   selectedInfo: {
     flex: 1,

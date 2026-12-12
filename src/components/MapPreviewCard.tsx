@@ -1,21 +1,30 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { PressScale } from '@/components/ui/Buttons';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { RawSvg } from '@/components/ui/RawSvg';
+import { risoMarkup } from '@/components/ui/Riso';
+import { MAP_STICKERS, PAPERCUT_MAP_MARKUP, SCALLOP_POINTS, StickerName } from '@/components/ui/riso/art';
 import { tokens } from '@/theme/tokens';
 
 interface MapPreviewCardProps {
-  /** Label shown next to the first pin (e.g. a saved café). */
+  /** Label beside the café pin (a saved place). */
   featuredLabel?: string;
-  /** Number shown in the ink cluster. Hidden when 0. */
-  clusterCount: number;
+  /** Label beside the scalloped dish pin (a saved recipe). */
+  dishLabel?: string;
   caption: string;
   onPress: () => void;
 }
 
-/** Illustrated "Your world" card: streets, river, park and a few category pins. */
-export function MapPreviewCard({ featuredLabel, clusterCount, caption, onPress }: MapPreviewCardProps) {
+const STICKERS: StickerName[] = ['burj', 'palm', 'abra', 'cup'];
+
+const DISH_PIN = `<defs><clipPath id="seerScallop"><polygon points="${SCALLOP_POINTS}"/></clipPath></defs><polygon points="${SCALLOP_POINTS}" fill="#D8452B"/><g clip-path="url(#seerScallop)" transform="translate(4.5 4.5) scale(0.83)"><svg x="0" y="0" width="52" height="52" viewBox="30 20 100 80" preserveAspectRatio="xMidYMid slice">${risoMarkup('pasta')}</svg></g>`;
+
+const PIN_SHADOW = 'drop-shadow(0px 4px 4px rgba(43,33,29,0.25))';
+const STICKER_SHADOW = 'drop-shadow(0px 5px 5px rgba(43,33,29,0.22))';
+
+/** "Your world": a tilted papercut map with raised blocks, a creek, landmark stickers and pins. */
+export function MapPreviewCard({ featuredLabel, dishLabel, caption, onPress }: MapPreviewCardProps) {
   return (
     <PressScale
       onPress={onPress}
@@ -23,114 +32,148 @@ export function MapPreviewCard({ featuredLabel, clusterCount, caption, onPress }
       accessibilityRole="button"
       accessibilityLabel={`Open your map. ${caption}`}
     >
-      <Svg width="100%" height="100%" viewBox="0 0 350 180" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
-        <Path
-          d="M40 0 L70 180 M150 0 L130 180 M250 0 L280 180 M0 58 L350 40 M0 100 L350 86 M0 150 L350 140"
-          fill="none"
-          stroke={tokens.colors.mapStreet}
-          strokeWidth={1.2}
-        />
-        <Path d="M-10 140 C 60 112, 110 160, 180 124 S 300 86, 360 104" fill="none" stroke={tokens.colors.cobalt} strokeWidth={1.2} opacity={0.45} />
-        <Path d="M-10 146 C 60 118, 110 166, 180 130 S 300 92, 360 110" fill="none" stroke={tokens.colors.cobalt} strokeWidth={1.2} opacity={0.25} />
-        <Path d="M192 18 C 230 8, 250 36, 226 56 C 202 70, 172 48, 192 18 Z" fill="none" stroke={tokens.colors.sage} strokeWidth={1.2} strokeDasharray="3 3" />
-      </Svg>
+      <RawSvg markup={PAPERCUT_MAP_MARKUP} viewBox="0 0 400 300" width={470} height={352} style={styles.map} />
 
-      <View style={[styles.pinRow, { left: 56, top: 34 }]}>
-        <MapPin icon="cup" ring={tokens.colors.cobalt} />
-        {featuredLabel ? (
-          <Text style={styles.label} numberOfLines={1}>
-            {featuredLabel}
-          </Text>
-        ) : null}
+      {STICKERS.map((name) => {
+        const s = MAP_STICKERS[name];
+        return (
+          <RawSvg
+            key={name}
+            markup={s.markup}
+            viewBox={s.viewBox}
+            width={s.width}
+            height={s.height}
+            overflowVisible
+            style={{
+              position: 'absolute',
+              left: s.left,
+              top: s.top,
+              transform: [{ rotate: `${s.rotate}deg` }],
+              filter: STICKER_SHADOW,
+            }}
+          />
+        );
+      })}
+
+      <View style={[styles.pinRow, { left: 14, top: 22 }]}>
+        <TeardropPin fill={tokens.colors.cobalt} icon="cup" />
+        {featuredLabel ? <PinLabel text={featuredLabel} /> : null}
       </View>
-      <MapPin icon="bowl" ring={tokens.colors.tomato} style={{ position: 'absolute', left: 180, top: 88 }} />
-      <MapPin icon="navigate" ring={tokens.colors.category.itinerary.ring} iconColor={tokens.colors.ink} style={{ position: 'absolute', left: 270, top: 30 }} />
-      {clusterCount > 0 ? (
-        <View style={styles.cluster}>
-          <Text style={styles.clusterText}>{clusterCount}</Text>
-        </View>
-      ) : null}
-      <Text style={styles.caption}>{caption}</Text>
+      <View style={[styles.pinRow, { left: 236, top: 10 }]}>
+        <TeardropPin fill={tokens.riso.inks.yellow} icon="navigate" />
+      </View>
+      <View style={[styles.pinRow, { left: 206, top: 92 }]}>
+        <RawSvg markup={DISH_PIN} viewBox="0 0 52 52" width={52} height={52} style={{ filter: 'drop-shadow(0px 5px 6px rgba(43,33,29,0.25))' }} />
+        {dishLabel ? <PinLabel text={dishLabel} style={styles.dishLabel} /> : null}
+      </View>
+
+      <View style={styles.caption}>
+        <Text style={styles.captionText} numberOfLines={1}>
+          {caption}
+        </Text>
+      </View>
     </PressScale>
   );
 }
 
-export function MapPin({
-  icon,
-  ring,
-  iconColor,
-  style,
-}: {
-  icon: IconName;
-  ring: string;
-  iconColor?: string;
-  style?: object;
-}) {
+/** Category map pin: teardrop in the category colour, white ring, thin line icon. */
+export function TeardropPin({ fill, icon }: { fill: string; icon: 'cup' | 'navigate' }) {
   return (
-    <View style={[styles.pin, { borderColor: ring }, style]}>
-      <Icon name={icon} size={15} color={iconColor ?? ring} />
+    <Svg width={30} height={38} viewBox="0 0 30 38" style={{ filter: PIN_SHADOW }}>
+      <Path
+        d="M15 37 C 15 37, 2 22, 2 14 A13 13 0 0 1 28 14 C 28 22, 15 37, 15 37 Z"
+        fill={fill}
+        stroke={tokens.colors.white}
+        strokeWidth={2.5}
+      />
+      <Circle cx={15} cy={14} r={8} fill={tokens.colors.white} />
+      {icon === 'cup' ? (
+        <Path
+          d="M11 11 h7 v3.5 a3.5 3.5 0 0 1 -7 0 z M18 12 h1.2 a1.6 1.6 0 0 1 0 3.2 H18"
+          fill="none"
+          stroke={fill}
+          strokeWidth={1.4}
+          strokeLinecap="round"
+        />
+      ) : (
+        <Path d="M10 14 l10 -4 -4 10 -1.6 -4.4 z" fill="none" stroke={tokens.colors.ink} strokeWidth={1.3} strokeLinejoin="round" />
+      )}
+    </Svg>
+  );
+}
+
+function PinLabel({ text, style }: { text: string; style?: object }) {
+  return (
+    <View style={[styles.label, style]}>
+      <Text style={styles.labelText} numberOfLines={1}>
+        {text.toUpperCase()}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    height: 180,
-    borderRadius: tokens.radius.lg,
+    height: 230,
+    borderRadius: tokens.radius.card,
     overflow: 'hidden',
-    backgroundColor: tokens.colors.surface1,
+    backgroundColor: tokens.map.paper,
     borderWidth: 1,
     borderColor: tokens.colors.hairline,
+  },
+  map: {
+    position: 'absolute',
+    left: -58,
+    top: -70,
+    transformOrigin: '50% 70%',
+    transform: [{ perspective: 700 }, { rotateX: '30deg' }, { rotateZ: '-6deg' }],
   },
   pinRow: {
     position: 'absolute',
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pin: {
-    width: 30,
-    height: 30,
-    borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.white,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0px 6px 14px rgba(43,33,29,0.10)',
+    alignItems: 'flex-start',
+    gap: 4,
   },
   label: {
-    ...tokens.typography.captionMedium,
-    color: tokens.colors.ink,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderWidth: 1,
-    borderColor: tokens.colors.hairline,
-    borderRadius: tokens.radius.pill,
-    paddingHorizontal: 10,
+    marginTop: 2,
+    maxWidth: 150,
+    backgroundColor: tokens.map.tagInk,
+    paddingLeft: 9,
+    paddingRight: 8,
     paddingVertical: 4,
-    maxWidth: 170,
-    overflow: 'hidden',
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
+    borderTopRightRadius: 999,
+    borderBottomRightRadius: 999,
+    boxShadow: '0px 3px 6px rgba(43,33,29,0.2)',
   },
-  cluster: {
-    position: 'absolute',
-    left: 110,
-    top: 112,
-    width: 32,
-    height: 32,
-    borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
+  dishLabel: {
+    marginTop: 14,
+    maxWidth: 82,
   },
-  clusterText: {
+  labelText: {
     fontFamily: tokens.fonts.uiBold,
-    fontSize: 12,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 0.6,
     color: tokens.colors.white,
   },
   caption: {
     position: 'absolute',
-    left: 14,
+    left: 12,
     bottom: 12,
-    ...tokens.typography.caption,
-    color: tokens.colors.muted,
+    maxWidth: 300,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.9)',
+    boxShadow: '0px 4px 12px rgba(43,33,29,0.08)',
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(10px)' } as object) : null),
+  },
+  captionText: {
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.ink,
   },
 });

@@ -11,13 +11,13 @@ interface SeerLogoProps {
   motion?: EyeMotion;
 }
 
-/** Wordmark: "s" + eye-e + eye-e + "r" in Fraunces 600. */
+/** Wordmark: "s" + eye-e + eye-e + "r" in Fraunces 600. Eyes blink and glance by default (static with reduced motion). */
 export function SeerLogo({
   size = 32,
   ink = tokens.colors.ink,
   sclera = tokens.colors.white,
   pupil = tokens.colors.ink,
-  motion = 'none',
+  motion = 'glance',
 }: SeerLogoProps) {
   const eye = Math.round(size * 0.52);
   const eyeProps = {

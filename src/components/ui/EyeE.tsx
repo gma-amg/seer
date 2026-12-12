@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleProp, View, ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleProp, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { tokens } from '@/theme/tokens';
 
@@ -12,6 +12,7 @@ interface EyeEProps {
   pupil?: string;
   /** Turn off below ~48px. */
   catchlight?: boolean;
+  /** 'glance' = logo idle loop (blink + look around); 'scan' = reading/loading (use ≥56px). */
   motion?: EyeMotion;
   /** Accessible name; omit when decorative. */
   title?: string;
@@ -19,6 +20,31 @@ interface EyeEProps {
 }
 
 const VIEW = 88; // viewBox "6 6 88 88"
+const NATIVE = Platform.OS !== 'web';
+const EASE = Easing.inOut(Easing.ease);
+const LINEAR = Easing.linear;
+
+type Frames = [percent: number, value: number][];
+// Keyframes from the design kit (theme.css), in viewBox units.
+const BLINK: Frames = [[0, 1], [88, 1], [91, 0.08], [94, 1], [100, 1]];
+const GLANCE: Frames = [[0, 0], [30, 0], [38, -5], [58, -5], [66, 2], [82, 2], [100, 0]];
+const SCAN_X: Frames = [[0, -11], [14, -4], [28, 3], [42, 10], [48, 10], [56, -11], [70, -3], [84, 9], [92, 9], [100, -11]];
+const SCAN_Y: Frames = [[0, -2], [48, -2], [56, 3], [92, 3], [100, -2]];
+const READ_BLINK: Frames = [[0, 1], [93, 1], [96, 0.1], [100, 1]];
+
+function keyframes(value: Animated.Value, frames: Frames, total: number, easing: (t: number) => number) {
+  value.setValue(frames[0][1]);
+  return Animated.sequence(
+    frames.slice(1).map(([pct, v], i) =>
+      Animated.timing(value, {
+        toValue: v,
+        duration: ((pct - frames[i][0]) / 100) * total,
+        easing,
+        useNativeDriver: NATIVE,
+      }),
+    ),
+  );
+}
 
 /** The Seer eye-e. Its upper bowl is an eye with a pupil and catchlight. */
 export function EyeE({
@@ -32,6 +58,7 @@ export function EyeE({
   style,
 }: EyeEProps) {
   const pupilX = useRef(new Animated.Value(0)).current;
+  const pupilY = useRef(new Animated.Value(0)).current;
   const lid = useRef(new Animated.Value(1)).current;
   const unit = size / VIEW;
 
@@ -43,26 +70,21 @@ export function EyeE({
       .then((reduce) => {
         if (cancelled || reduce || motion === 'none') return;
         if (motion === 'scan') {
-          pupilX.setValue(-5);
-          anim = Animated.loop(
-            Animated.sequence([
-              Animated.timing(pupilX, { toValue: 3, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-              Animated.timing(pupilX, { toValue: -5, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-            ]),
-          );
+          // Reading two lines left-to-right, with a quick blink (kit: 2.4s loop).
+          anim = Animated.parallel([
+            Animated.loop(keyframes(pupilX, SCAN_X, 2400, EASE)),
+            Animated.loop(keyframes(pupilY, SCAN_Y, 2400, EASE)),
+            Animated.loop(keyframes(lid, READ_BLINK, 2400, LINEAR)),
+          ]);
         } else if (motion === 'glance') {
-          anim = Animated.loop(
-            Animated.sequence([
-              Animated.delay(2800),
-              Animated.timing(pupilX, { toValue: -4, duration: 500, useNativeDriver: true }),
-              Animated.delay(2100),
-              Animated.timing(pupilX, { toValue: 0, duration: 500, useNativeDriver: true }),
-              Animated.delay(1100),
-            ]),
-          );
+          // Logo idle: blink every 4.5s, look left then right every 7s.
+          anim = Animated.parallel([
+            Animated.loop(keyframes(lid, BLINK, 4500, LINEAR)),
+            Animated.loop(keyframes(pupilX, GLANCE, 7000, EASE)),
+          ]);
         } else {
-          const close = Animated.timing(lid, { toValue: 0.08, duration: 110, useNativeDriver: true });
-          const open = Animated.timing(lid, { toValue: 1, duration: 140, useNativeDriver: true });
+          const close = Animated.timing(lid, { toValue: 0.08, duration: 110, useNativeDriver: NATIVE });
+          const open = Animated.timing(lid, { toValue: 1, duration: 140, useNativeDriver: NATIVE });
           anim =
             motion === 'wink'
               ? Animated.sequence([Animated.delay(150), close, Animated.delay(120), open])
@@ -74,9 +96,10 @@ export function EyeE({
       cancelled = true;
       anim?.stop();
     };
-  }, [motion, pupilX, lid]);
+  }, [motion, pupilX, pupilY, lid]);
 
   const translateX = Animated.multiply(pupilX, unit);
+  const translateY = Animated.multiply(pupilY, unit);
   const lidOriginY = `${((47 - 6) / VIEW) * 100}%`;
   const pupilCx = motion === 'scan' ? 52 : 54;
 
@@ -98,7 +121,7 @@ export function EyeE({
           <Path d="M26.19 47 A24 24 0 0 1 73.81 47 Z" fill={sclera} />
         </Svg>
         <Animated.View
-          style={{ position: 'absolute', width: size, height: size, transform: [{ translateX }] }}
+          style={{ position: 'absolute', width: size, height: size, transform: [{ translateX }, { translateY }] }}
         >
           <Svg width={size} height={size} viewBox="6 6 88 88">
             <Circle cx={pupilCx} cy={37} r={catchlight ? 7.5 : 9} fill={pupil} />

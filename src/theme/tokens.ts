@@ -1,5 +1,5 @@
 /**
- * Central design tokens for Seer (design kit v2, soft white).
+ * Central design tokens for Seer (design kit v2.1, soft white + riso prints).
  * Mirrors seer-design-kit/tokens.json so the whole app can be reskinned here.
  */
 import { ReelCategory } from '@/types/reel';
@@ -47,6 +47,8 @@ export interface CategoryTheme {
   glow: [string, string];
   /** Map pin ring colour. */
   ring: string;
+  /** Small uppercase tag on save cards ("RECIPE · 20 MIN"). */
+  pill: { bg: string; text: string };
 }
 
 const categoryTheme: Record<ReelCategory, CategoryTheme> = {
@@ -59,6 +61,7 @@ const categoryTheme: Record<ReelCategory, CategoryTheme> = {
     folderTint: '#F6E3DE',
     glow: [palette.blush, palette.butter],
     ring: palette.tomato,
+    pill: { bg: '#FCE4E8', text: '#A3263A' },
   },
   place: {
     kind: 'place',
@@ -69,6 +72,7 @@ const categoryTheme: Record<ReelCategory, CategoryTheme> = {
     folderTint: '#E3E8F6',
     glow: ['#8EA2E0', palette.sky],
     ring: palette.cobalt,
+    pill: { bg: '#E3EEFB', text: palette.cobalt },
   },
   itinerary: {
     kind: 'trip',
@@ -79,6 +83,7 @@ const categoryTheme: Record<ReelCategory, CategoryTheme> = {
     folderTint: '#F8EDC9',
     glow: [palette.butter, palette.blush],
     ring: '#C9A227',
+    pill: { bg: palette.butterTint, text: palette.cocoa },
   },
   course: {
     kind: 'other',
@@ -89,6 +94,7 @@ const categoryTheme: Record<ReelCategory, CategoryTheme> = {
     folderTint: '#E2F0F1',
     glow: [palette.sky, '#B5D3A8'],
     ring: palette.sage,
+    pill: { bg: '#E3EEDC', text: '#2E7D4F' },
   },
 };
 
@@ -191,8 +197,42 @@ export const tokens = {
     glow: 22,
   },
 
-  lineArt: {
-    strokeWidth: 1.5,
+  /** Riso-print illustration system (components/ui/Riso.tsx). */
+  riso: {
+    tiles: {
+      pasta: '#F6A6B8',
+      coffee: '#9CC7F0',
+      torii: '#F5CE5A',
+      plant: '#CFE3C8',
+      pending: '#ECE8E2',
+    },
+    inks: {
+      red: '#D8452B',
+      deepRed: '#B8331F',
+      yellow: '#F5CE5A',
+      mustard: '#D9A21E',
+      green: '#2E7D4F',
+      leaf: '#3E9A5E',
+      blue: '#2F4DB0',
+      brown: '#6B3B22',
+      paper: '#FFF6E8',
+      cocoa: '#5B2418',
+      clay: '#C8553D',
+    },
+    printRadius: 10,
+  },
+
+  collage: {
+    stickyNote: '#F7D774',
+    stickyInk: '#5B2418',
+    ticket: '#D8452B',
+  },
+
+  /** Papercut map (home "Your world" card). */
+  map: {
+    paper: '#F4F1EC',
+    creek: '#9DB3EA',
+    tagInk: '#2B211D',
   },
 
   layout: {

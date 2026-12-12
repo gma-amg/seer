@@ -7,6 +7,7 @@ import { MobileFrame } from '@/components/MobileFrame';
 import { Splash } from '@/components/Splash';
 import { ReelsProvider } from '@/context/ReelsContext';
 import { useSeerFonts } from '@/theme/fonts';
+import { RisoDefs } from '@/components/ui/Riso';
 import { tokens } from '@/theme/tokens';
 
 export default function RootLayout() {
@@ -18,6 +19,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <ReelsProvider>
         <MobileFrame>
+          <RisoDefs />
           {fontsReady ? (
             <Stack
               screenOptions={{

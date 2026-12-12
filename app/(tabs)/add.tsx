@@ -9,6 +9,7 @@ import { Chip } from '@/components/ui/Chip';
 import { EyeE } from '@/components/ui/EyeE';
 import { HandNote } from '@/components/ui/HandNote';
 import { Icon } from '@/components/ui/Icon';
+import { RisoArt, RisoTile } from '@/components/ui/Riso';
 import { SaveBar } from '@/components/ui/SaveBar';
 import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
@@ -31,6 +32,14 @@ type ScreenMode =
   | { kind: 'ready'; reel: ReelItem }
   | { kind: 'needs_input'; url: string; platform: ReelPlatform }
   | { kind: 'failed'; url: string; message: string };
+
+function sampleArt(badge: string): RisoArt | 'pending' {
+  if (/place/i.test(badge)) return 'coffee';
+  if (/food/i.test(badge)) return 'pasta';
+  if (/trip/i.test(badge)) return 'torii';
+  if (/ocr/i.test(badge)) return 'plant';
+  return 'pending';
+}
 
 const READING_STEPS: { key: PipelineStep; label: string }[] = [
   { key: 'oriane', label: 'Watching the video' },
@@ -175,6 +184,9 @@ export default function SaveScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Try ${sample.label}`}
                   >
+                    <View style={styles.sampleArt}>
+                      <RisoTile art={sampleArt(sample.badge)} width={44} height={44} />
+                    </View>
                     <View style={styles.sampleCopy}>
                       <Text style={styles.sampleTitle}>{sample.label}</Text>
                       <Text style={styles.sampleUrl} numberOfLines={1}>
@@ -390,6 +402,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: tokens.colors.hairline,
     backgroundColor: tokens.colors.surface1,
+  },
+  sampleArt: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    overflow: 'hidden',
   },
   sampleCopy: {
     flex: 1,

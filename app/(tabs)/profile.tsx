@@ -6,6 +6,7 @@ import { EyeE } from '@/components/ui/EyeE';
 import { HandNote } from '@/components/ui/HandNote';
 import { Icon } from '@/components/ui/Icon';
 import { PressScale } from '@/components/ui/Buttons';
+import { RisoTile } from '@/components/ui/Riso';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useReels } from '@/hooks/useReels';
 import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
@@ -38,7 +39,9 @@ export default function ProfileScreen() {
               style={[styles.row, idx > 0 && styles.rowDivider]}
               accessibilityRole="button"
             >
-              <View style={[styles.dot, { backgroundColor: tokens.colors.category[category].folderTint }]} />
+              <View style={styles.dot}>
+                <RisoTile art={COLLECTION_META[category].art} width={36} height={36} />
+              </View>
               <Text style={styles.rowTitle}>{COLLECTION_META[category].title}</Text>
               <Text style={styles.rowCount}>{categoryCounts[category]}</Text>
               <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
@@ -104,9 +107,10 @@ const styles = StyleSheet.create({
     borderTopColor: tokens.colors.hairline,
   },
   dot: {
-    width: 28,
-    height: 28,
-    borderRadius: tokens.radius.thumb,
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    overflow: 'hidden',
   },
   rowTitle: {
     flex: 1,

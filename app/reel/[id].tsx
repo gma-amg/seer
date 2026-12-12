@@ -9,12 +9,12 @@ import { EyeE } from '@/components/ui/EyeE';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Glow } from '@/components/ui/Glow';
 import { Icon } from '@/components/ui/Icon';
-import { LineArt } from '@/components/ui/LineArt';
+import { RisoTile } from '@/components/ui/Riso';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { OpenStatus } from '@/components/ui/OpenStatus';
 import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
-import { COLLECTION_META, wellArt } from '@/theme/categories';
+import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import {
   CourseDetails,
@@ -49,13 +49,12 @@ export default function ReelDetailScreen() {
   }
 
   const theme = tokens.colors.category[reel.category];
-  const { art, color } = wellArt(reel.category);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: theme.well }]}>
-          <LineArt name={art} color={color} width={260} height={195} strokeWidth={1.2} />
+          <RisoTile art={COLLECTION_META[reel.category].art} width="100%" height="100%" style={StyleSheet.absoluteFill} />
           <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} style={styles.heroLeft} />
           <CircleButton
             icon="heart"

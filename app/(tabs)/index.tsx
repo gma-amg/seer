@@ -48,6 +48,8 @@ export default function HomeScreen() {
     return place?.details.kind === 'place' ? place.details.placeName : undefined;
   }, [reels]);
 
+  const featuredDish = useMemo(() => reels.find((r) => r.details.kind === 'recipe')?.title, [reels]);
+
   const openFolder = (category: ReelCategory) => router.push(`/folder/${category}`);
   const openReel = (reel: ReelItem) => router.push(`/reel/${reel.id}`);
   const submitLink = () => {
@@ -107,7 +109,7 @@ export default function HomeScreen() {
               <SectionHeader title="Your world" actionLabel="See map" onAction={() => router.push('/map')} />
               <MapPreviewCard
                 featuredLabel={featuredPlace}
-                clusterCount={Math.max(0, mapPins.length - 3)}
+                dishLabel={featuredDish}
                 caption={mapCaption}
                 onPress={() => router.push('/map')}
               />
@@ -123,6 +125,7 @@ export default function HomeScreen() {
                         key={category}
                         category={category}
                         count={categoryCounts[category]}
+                        sample={reels.find((r) => r.category === category)}
                         showClip={category === 'itinerary'}
                         onPress={openFolder}
                       />
@@ -147,8 +150,8 @@ export default function HomeScreen() {
                   contentContainerStyle={styles.recentRow}
                   style={styles.recentScroller}
                 >
-                  {reels.slice(0, 8).map((reel) => (
-                    <SaveCard key={reel.id} reel={reel} onPress={openReel} />
+                  {reels.slice(0, 8).map((reel, index) => (
+                    <SaveCard key={reel.id} reel={reel} index={index} onPress={openReel} />
                   ))}
                 </ScrollView>
               )}

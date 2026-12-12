@@ -1,6 +1,7 @@
-import { LineArtName } from '@/components/ui/LineArt';
-import { tokens } from '@/theme/tokens';
-import { ReelCategory } from '@/types/reel';
+import type { RisoArt } from '@/components/ui/riso/art';
+import { ReelCategory, ReelItem } from '@/types/reel';
+
+export type CollagePiece = 'sticky' | 'ticket' | 'stamp' | 'chips';
 
 interface CollectionMeta {
   /** Folder name shown under the frosted folder. */
@@ -9,13 +10,12 @@ interface CollectionMeta {
   tag: string;
   /** Singular label for a single save ("Recipe", "Place"…). */
   singular: string;
-  /** Two line drawings peeking out of the folder. */
-  thumbs: [
-    { art: LineArtName; color: string },
-    { art: LineArtName; color: string },
-  ];
-  /** Main drawing used in save-card wells and detail headers. */
-  art: LineArtName;
+  /** Riso print used for this collection (folder print, save cards, detail hero). */
+  art: RisoArt;
+  /** Number pill on the folder print. */
+  printNum: string;
+  /** Collage object peeking out next to the print. */
+  piece: CollagePiece;
   emptyTitle: string;
 }
 
@@ -26,51 +26,53 @@ export const COLLECTION_META: Record<ReelCategory, CollectionMeta> = {
     title: 'Food & recipes',
     tag: 'Recipes',
     singular: 'Recipe',
-    thumbs: [
-      { art: 'bowl', color: tokens.colors.tomato },
-      { art: 'plate', color: tokens.colors.tomato },
-    ],
-    art: 'bowl',
+    art: 'pasta',
+    printNum: '01',
+    piece: 'sticky',
     emptyTitle: 'Not in your scrapbook yet.',
   },
   place: {
     title: 'Places to go',
     tag: 'Places',
     singular: 'Place',
-    thumbs: [
-      { art: 'cup', color: tokens.colors.cobalt },
-      { art: 'house', color: tokens.colors.cobalt },
-    ],
-    art: 'cup',
+    art: 'coffee',
+    printNum: '02',
+    piece: 'ticket',
     emptyTitle: 'Your next adventure starts with a pin.',
   },
   itinerary: {
     title: 'Trips',
     tag: 'Trip',
     singular: 'Trip',
-    thumbs: [
-      { art: 'torii', color: tokens.colors.tomato },
-      { art: 'plane', color: tokens.colors.ink },
-    ],
     art: 'torii',
+    printNum: '03',
+    piece: 'stamp',
     emptyTitle: 'Your next adventure starts with a pin.',
   },
   course: {
-    title: 'Courses & skills',
+    title: 'Courses & ideas',
     tag: 'Ideas',
     singular: 'Course',
-    thumbs: [
-      { art: 'plant', color: tokens.colors.sage },
-      { art: 'book', color: tokens.colors.ink },
-    ],
-    art: 'book',
+    art: 'plant',
+    printNum: '04',
+    piece: 'chips',
     emptyTitle: 'Not in your scrapbook yet.',
   },
 };
 
-/** Line art drawn in each save-card well, keeping one colour per drawing. */
-export function wellArt(category: ReelCategory): { art: LineArtName; color: string } {
-  const meta = COLLECTION_META[category];
-  if (category === 'course') return { art: 'book', color: tokens.colors.ink };
-  return { art: meta.art, color: tokens.colors.category[category].accent };
+const PLACE_KIND_LABEL = { restaurant: 'Food', hotel: 'Stay', attraction: 'Spot' } as const;
+
+/** Uppercase tag on save cards, e.g. "RECIPE · 20 MIN" or "FOOD · AL QUOZ". */
+export function saveTagLabel(reel: ReelItem): string {
+  const d = reel.details;
+  switch (d.kind) {
+    case 'recipe':
+      return `Recipe · ${d.prepMinutes} min`;
+    case 'place':
+      return `${PLACE_KIND_LABEL[d.placeKind]} · ${d.area}`;
+    case 'itinerary':
+      return `Trip · ${d.daysCount} ${d.daysCount === 1 ? 'day' : 'days'}`;
+    case 'course':
+      return `Course · ${d.courses.length} picks`;
+  }
 }

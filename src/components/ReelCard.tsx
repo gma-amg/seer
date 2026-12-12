@@ -2,8 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PressScale } from '@/components/ui/Buttons';
 import { Icon } from '@/components/ui/Icon';
-import { LineArt } from '@/components/ui/LineArt';
-import { wellArt } from '@/theme/categories';
+import { RisoTile } from '@/components/ui/Riso';
+import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelItem } from '@/types/reel';
 import { platformLabel } from '@/utils/format';
@@ -14,10 +14,8 @@ interface ReelCardProps {
   onPress: (reel: ReelItem) => void;
 }
 
-/** List row for a save: tinted line-art thumbnail, tag, title and meta. */
+/** List row for a save: riso print thumbnail, tag, title and meta. */
 export function ReelCard({ reel, onPress }: ReelCardProps) {
-  const theme = tokens.colors.category[reel.category];
-  const { art, color } = wellArt(reel.category);
 
   return (
     <PressScale
@@ -26,8 +24,8 @@ export function ReelCard({ reel, onPress }: ReelCardProps) {
       accessibilityRole="button"
       accessibilityLabel={`Open ${reel.title}`}
     >
-      <View style={[styles.thumb, { backgroundColor: theme.well }]}>
-        <LineArt name={art} color={color} width={84} height={64} strokeWidth={1.8} />
+      <View style={styles.thumb}>
+        <RisoTile art={COLLECTION_META[reel.category].art} width={78} height={90} />
       </View>
       <View style={styles.body}>
         <CategoryBadge category={reel.category} />
@@ -60,7 +58,11 @@ const styles = StyleSheet.create({
   thumb: {
     width: 84,
     height: 96,
-    borderRadius: tokens.radius.thumb,
+    borderRadius: tokens.riso.printRadius,
+    borderWidth: 3,
+    borderColor: tokens.colors.white,
+    boxShadow: '0px 6px 14px rgba(43,33,29,0.12)',
+    transform: [{ rotate: '-3deg' }],
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
