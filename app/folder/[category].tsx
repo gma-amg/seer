@@ -58,6 +58,19 @@ export default function CategoryFolderScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View pointerEvents="none" style={[styles.tint, { backgroundColor: tokens.colors.category[validCategory].well }]} />
+      <View style={styles.topHeader}>
+        <ScreenHeader
+          showBack
+          eyebrow="Collection"
+          title={meta.title}
+          caption={`${total} ${total === 1 ? 'save' : 'saves'}`}
+        />
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder={`Search ${meta.title.toLowerCase()}`}
+        />
+      </View>
       <FlatList
         data={status === 'ready' ? folderReels : []}
         keyExtractor={(item) => item.id}
@@ -65,21 +78,6 @@ export default function CategoryFolderScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <ScreenHeader
-              showBack
-              eyebrow="Collection"
-              title={meta.title}
-              caption={`${total} ${total === 1 ? 'save' : 'saves'}`}
-            />
-            <SearchField
-              value={query}
-              onChangeText={setQuery}
-              placeholder={`Search ${meta.title.toLowerCase()}`}
-            />
-          </View>
-        }
         renderItem={({ item }) => <ReelCard reel={item} onPress={handleOpenReel} />}
         ListEmptyComponent={
           status === 'loading' ? (
@@ -123,14 +121,16 @@ const styles = StyleSheet.create({
     right: 0,
     height: 220,
   },
-  content: {
+  topHeader: {
     paddingHorizontal: tokens.screenMargin,
     paddingTop: 12,
-    paddingBottom: tokens.spacing.xxxl,
-  },
-  header: {
+    paddingBottom: 18,
     gap: 20,
-    marginBottom: 20,
+  },
+  content: {
+    paddingHorizontal: tokens.screenMargin,
+    paddingTop: 2,
+    paddingBottom: tokens.spacing.xxxl,
   },
   separator: {
     height: 12,

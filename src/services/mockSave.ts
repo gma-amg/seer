@@ -50,8 +50,26 @@ export function previewLink(raw: string, fallback: SaveKind): LinkPreview | null
   if (!url || !LINK_RE.test(url)) return null;
   const sample = Object.values(SAMPLE_LINKS).find((s) => s.url === url);
   if (sample) return sample;
+  const isInstagram = /instagram\.com|instagr\.am/i.test(url);
+  const isTikTok = /tiktok\.com/i.test(url);
+  const isYouTube = /youtube\.com|youtu\.be/i.test(url);
   const kind: SaveKind = /tiktok|travel|trip|tokyo|itinerar/i.test(url) ? 'trip' : fallback;
-  return { ...SAMPLE_LINKS[kind], url };
+  return {
+    kind,
+    url,
+    platform: isInstagram
+      ? 'Instagram reel'
+      : isTikTok
+        ? 'TikTok'
+        : isYouTube
+          ? 'YouTube'
+          : 'Web link',
+    duration: 'Live',
+    caption: url,
+    creator: isInstagram || isTikTok ? 'Live Oriane + AI analysis' : 'Ready to save',
+    likes: 'Tap Save it to analyze',
+    art: isTikTok ? 'torii' : 'pasta',
+  };
 }
 
 export const STEP_MS = 1100;

@@ -31,7 +31,7 @@ interface SaveSheetProps {
 export function SaveSheet({ initialUrl, onClose, devKind, setDevKind }: SaveSheetProps) {
   const router = useRouter();
   const reduce = useReduceMotion();
-  const [url, setUrl] = useState(initialUrl?.trim() || SAMPLE_LINKS[devKind].url);
+  const [url, setUrl] = useState(initialUrl?.trim() || '');
   const preview = useMemo(() => previewLink(url, devKind), [url, devKind]);
   const tag = PLATFORM_TAG[preview?.kind ?? devKind];
 
