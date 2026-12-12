@@ -295,6 +295,17 @@ async function handleOrianeReel(req, res) {
       },
     );
 
+    if (!searchRes.ok && searchRes.status !== 404) {
+      return sendJson(res, 502, {
+        ok: false,
+        reason: 'upstream_error',
+        message:
+          searchRes.json?.error?.message ||
+          searchRes.json?.message ||
+          `Oriane search failed (HTTP ${searchRes.status}).`,
+      });
+    }
+
     const searchHit = searchRes.ok
       ? searchRes.json?.data?.results?.[0]
       : null;
@@ -318,6 +329,17 @@ async function handleOrianeReel(req, res) {
         },
       },
     );
+
+    if (!acquireRes.ok && acquireRes.status !== 404) {
+      return sendJson(res, 502, {
+        ok: false,
+        reason: 'upstream_error',
+        message:
+          acquireRes.json?.error?.message ||
+          acquireRes.json?.message ||
+          `Oriane acquisition failed (HTTP ${acquireRes.status}).`,
+      });
+    }
 
     const acquireHit = acquireRes.ok
       ? acquireRes.json?.data?.results?.[0]
