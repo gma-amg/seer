@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { VaultMap } from '@/components/VaultMap';
 import { useReels } from '@/hooks/useReels';
@@ -11,6 +18,7 @@ type PinFilter = 'all' | 'place' | 'itinerary';
 export default function FullMapScreen() {
   const router = useRouter();
   const { reels } = useReels();
+  const { height: windowHeight } = useWindowDimensions();
   const [filter, setFilter] = useState<PinFilter>('all');
 
   const allPins = useMemo(() => extractMapPins(reels), [reels]);
@@ -21,9 +29,13 @@ export default function FullMapScreen() {
         : allPins.filter((pin) => pin.category === filter),
     [allPins, filter],
   );
+  const mapHeight = Math.max(240, Math.min(440, windowHeight - 310));
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+    >
       <View style={styles.filterRow}>
         {(
           [
@@ -56,19 +68,22 @@ export default function FullMapScreen() {
       <View style={styles.mapWrap}>
         <VaultMap
           pins={visiblePins}
-          height={480}
+          height={mapHeight}
           onOpenReel={(reelId) => router.push(`/reel/${reelId}`)}
         />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
     backgroundColor: tokens.colors.background,
+  },
+  container: {
     padding: tokens.spacing.lg,
+    paddingBottom: tokens.spacing.xxl,
     gap: tokens.spacing.md,
   },
   filterRow: {
