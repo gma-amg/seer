@@ -13,7 +13,7 @@ export const SEED_REELS: ReelItem[] = [
     isDemoSeed: true,
     savedAt: '2026-12-12T08:10:00Z',
     orianeIndexed: true,
-    highlightMeta: '6 ingredients · ~AED 62',
+    highlightMeta: '4 ingredients · ~AED 62',
     details: {
       kind: 'recipe',
       prepMinutes: 15,
