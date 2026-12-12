@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import { PressScale } from '@/components/ui/Buttons';
+import { Image, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
 import { Icon } from '@/components/ui/Icon';
+import { OpenStatus } from '@/components/ui/OpenStatus';
 import { tokens } from '@/theme/tokens';
+import { formatCompact } from '@/utils/format';
 import { MapPin } from '@/utils/mapPins';
 
 interface VaultMapProps {
@@ -207,34 +209,86 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
       </View>
 
       {selectedPin ? (
-        <PressScale
-          onPress={() => onOpenReel(selectedPin.reelId)}
-          style={styles.selectedBar}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${selectedPin.title}`}
-        >
-          <View
-            style={[
-              styles.selectedThumb,
-              { backgroundColor: tokens.colors.category[selectedPin.category].well },
-            ]}
+        <View style={styles.selectedCard}>
+          <PressScale
+            onPress={() => onOpenReel(selectedPin.reelId)}
+            style={styles.selectedTopRow}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${selectedPin.title}`}
           >
-            <Icon
-              name={selectedPin.category === 'place' ? 'pin' : 'navigate'}
-              size={20}
-              color={selectedPin.category === 'place' ? tokens.colors.cobalt : tokens.colors.ink}
+            {selectedPin.thumbnailUrl ? (
+              <Image
+                source={{ uri: selectedPin.thumbnailUrl }}
+                style={styles.selectedPhoto}
+                resizeMode="cover"
+              />
+            ) : (
+              <View
+                style={[
+                  styles.selectedThumb,
+                  { backgroundColor: tokens.colors.category[selectedPin.category].well },
+                ]}
+              >
+                <Icon
+                  name={selectedPin.category === 'place' ? 'pin' : 'navigate'}
+                  size={20}
+                  color={selectedPin.category === 'place' ? tokens.colors.cobalt : tokens.colors.ink}
+                />
+              </View>
+            )}
+            <View style={styles.selectedInfo}>
+              <View style={styles.selectedBadgeRow}>
+                <Text style={styles.selectedKind} numberOfLines={1}>
+                  {selectedPin.kindLabel} · {selectedPin.priceLabel}
+                </Text>
+                {selectedPin.openNow != null ? <OpenStatus open={selectedPin.openNow} /> : null}
+              </View>
+              <Text style={styles.selectedTitle} numberOfLines={1}>
+                {selectedPin.title}
+              </Text>
+              <Text style={styles.selectedSubtitle} numberOfLines={1}>
+                {selectedPin.rating != null
+                  ? `★ ${selectedPin.rating.toFixed(1)}${
+                      selectedPin.reviewCount != null
+                        ? ` (${formatCompact(selectedPin.reviewCount)} reviews)`
+                        : ''
+                    } · ${selectedPin.creatorHandle}`
+                  : `Saved from ${selectedPin.creatorHandle}`}
+              </Text>
+              <Text style={styles.selectedSubtitle} numberOfLines={2}>
+                {selectedPin.subtitle}
+              </Text>
+            </View>
+          </PressScale>
+
+          {selectedPin.promoSummary ? (
+            <View style={styles.promoStrip}>
+              <Icon name="tag" size={14} color={tokens.colors.tomato} />
+              <Text style={styles.promoStripText} numberOfLines={1}>
+                {selectedPin.promoSummary}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.selectedActions}>
+            <PrimaryButton
+              compact
+              label="View full card"
+              onPress={() => onOpenReel(selectedPin.reelId)}
+              accessibilityLabel={`Open full details for ${selectedPin.title}`}
+              style={styles.flex}
             />
+            {selectedPin.googleMapsUrl ? (
+              <SecondaryButton
+                compact
+                label="Google Maps"
+                icon="navigate"
+                onPress={() => selectedPin.googleMapsUrl && Linking.openURL(selectedPin.googleMapsUrl)}
+                accessibilityLabel={`Open ${selectedPin.title} in Google Maps`}
+              />
+            ) : null}
           </View>
-          <View style={styles.selectedInfo}>
-            <Text style={styles.selectedTitle} numberOfLines={1}>
-              {selectedPin.title}
-            </Text>
-            <Text style={styles.selectedSubtitle} numberOfLines={1}>
-              {selectedPin.kindLabel} · {selectedPin.priceLabel}
-            </Text>
-          </View>
-          <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
-        </PressScale>
+        </View>
       ) : null}
     </View>
   );
@@ -292,13 +346,54 @@ const styles = StyleSheet.create({
     color: tokens.colors.muted,
     marginLeft: 'auto',
   },
-  selectedBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  selectedCard: {
     padding: 12,
+    gap: 10,
     borderTopWidth: 1,
     borderTopColor: tokens.colors.hairline,
+  },
+  selectedTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  selectedPhoto: {
+    width: 56,
+    height: 72,
+    borderRadius: tokens.radius.thumb,
+    backgroundColor: tokens.colors.surface2,
+  },
+  selectedBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  selectedKind: {
+    ...tokens.typography.caption,
+    color: tokens.colors.muted,
+    flexShrink: 1,
+  },
+  promoStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: tokens.colors.category.recipe.well,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: tokens.radius.thumb,
+  },
+  promoStripText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.ink,
+    flex: 1,
+  },
+  selectedActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  flex: {
+    flex: 1,
   },
   selectedThumb: {
     width: 48,

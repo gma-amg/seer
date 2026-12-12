@@ -11,6 +11,7 @@ import { Glow } from '@/components/ui/Glow';
 import { Icon } from '@/components/ui/Icon';
 import { LineArt } from '@/components/ui/LineArt';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { OpenStatus } from '@/components/ui/OpenStatus';
 import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
 import { COLLECTION_META, wellArt } from '@/theme/categories';
@@ -22,7 +23,7 @@ import {
   RecipeDetails,
   ReelItem,
 } from '@/types/reel';
-import { formatAed, platformLabel } from '@/utils/format';
+import { formatAed, formatCompact, platformLabel } from '@/utils/format';
 
 export default function ReelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -95,7 +96,7 @@ export default function ReelDetailScreen() {
           <Text style={styles.summary}>{reel.summary}</Text>
 
           {reel.details.kind === 'recipe' ? <RecipeBody details={reel.details} /> : null}
-          {reel.details.kind === 'place' ? <PlaceBody details={reel.details} /> : null}
+          {reel.details.kind === 'place' ? <PlaceBody reel={reel} details={reel.details} /> : null}
           {reel.details.kind === 'course' ? <CourseBody details={reel.details} /> : null}
           {reel.details.kind === 'itinerary' ? <ItineraryBody details={reel.details} /> : null}
 
@@ -237,27 +238,106 @@ function RecipeBody({ details }: { details: RecipeDetails }) {
   );
 }
 
-function PlaceBody({ details }: { details: PlaceDetails }) {
+function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails }) {
+  const gp = reel.orianeData?.googlePlace;
+  const extracted = reel.orianeData?.extracted;
+  const hasKnownLocation = Boolean(
+    gp?.googleMapsUrl ||
+      (details.latitude != null && details.longitude != null) ||
+      (details.placeName !== 'Saved Reel' &&
+        details.area !== 'Saved manually' &&
+        details.googleMapsUrl),
+  );
+  const mapsUrl = hasKnownLocation ? gp?.googleMapsUrl || details.googleMapsUrl : null;
+  const address = gp?.formattedAddress || extracted?.exactAddress || `${details.area}, ${details.city}`;
+
+  const menuRows: { name: string; price: string }[] =
+    details.menuHighlights && details.menuHighlights.length > 0
+      ? details.menuHighlights.map((m) => ({ name: m.item, price: formatAed(m.priceAed) }))
+      : (extracted?.menuItems ?? []).map((m) => ({ name: m.name, price: m.priceLabel }));
+
+  const hoursLines =
+    gp?.weekdayHours && gp.weekdayHours.length > 0 ? gp.weekdayHours : (extracted?.openingHours ?? []);
+
   return (
     <>
-      <View style={styles.section}>
-        <SecondaryButton
-          label="Open in Maps"
-          icon="navigate"
-          onPress={() => Linking.openURL(details.googleMapsUrl)}
-        />
+      {gp?.rating != null || gp?.openNow != null ? (
+        <View style={styles.ratingRow}>
+          {gp?.rating != null ? (
+            <Text style={styles.price}>
+              ★ {gp.rating.toFixed(1)}
+              {gp.userRatingCount != null ? (
+                <Text style={styles.muted}> ({formatCompact(gp.userRatingCount)} reviews)</Text>
+              ) : null}
+            </Text>
+          ) : null}
+          {gp?.openNow != null ? <OpenStatus open={gp.openNow} /> : null}
+        </View>
+      ) : null}
+
+      <View style={styles.addressRow}>
+        <Icon name="pin" size={16} color={tokens.colors.cobalt} />
+        <Text style={[styles.byline, styles.flex]}>{address}</Text>
       </View>
-      {details.menuHighlights?.length ? (
+
+      {gp?.editorialSummary ? <Text style={styles.summary}>{gp.editorialSummary}</Text> : null}
+
+      <View style={styles.actionRow}>
+        {mapsUrl ? (
+          <PrimaryButton compact label="Google Maps" icon="navigate" onPress={() => Linking.openURL(mapsUrl)} />
+        ) : null}
+        {gp?.phoneNumber ? (
+          <SecondaryButton
+            compact
+            label="Call"
+            icon="phone"
+            onPress={() => Linking.openURL(`tel:${gp.phoneNumber}`)}
+          />
+        ) : null}
+        {gp?.websiteUrl ? (
+          <SecondaryButton
+            compact
+            label="Website"
+            icon="globe"
+            onPress={() => gp.websiteUrl && Linking.openURL(gp.websiteUrl)}
+          />
+        ) : null}
+        <SecondaryButton compact label="Reel" icon="play" onPress={() => Linking.openURL(reel.sourceUrl)} />
+      </View>
+
+      {extracted && extracted.promos.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Deals & coupons" />
+          <View style={styles.promoList}>
+            {extracted.promos.map((promo, idx) => (
+              <View key={`${idx}-${promo.summary}`} style={styles.promoCard}>
+                <Icon name="tag" size={16} color={tokens.colors.tomato} />
+                <View style={styles.flex}>
+                  <Text style={styles.ingredientName}>{promo.summary}</Text>
+                  {promo.code || promo.validWindow ? (
+                    <Text style={styles.caption}>
+                      {[promo.code ? `Code ${promo.code}` : null, promo.validWindow].filter(Boolean).join(' · ')}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {menuRows.length > 0 ? (
         <View style={styles.section}>
           <SectionHeader title="What to order" />
-          {details.menuHighlights.map((m, idx) => (
-            <View key={m.item} style={[styles.listRow, idx > 0 && styles.hairlineTop]}>
-              <Text style={[styles.ingredientName, styles.flex]}>{m.item}</Text>
-              <Text style={styles.price}>{formatAed(m.priceAed)}</Text>
+          {menuRows.map((row, idx) => (
+            <View key={`${idx}-${row.name}`} style={[styles.listRow, idx > 0 && styles.hairlineTop]}>
+              <Text style={[styles.ingredientName, styles.flex]}>{row.name}</Text>
+              <Text style={styles.price}>{row.price}</Text>
             </View>
           ))}
         </View>
       ) : null}
+
       {details.bookingLinks?.length ? (
         <View style={styles.section}>
           <SectionHeader title="Where to book" />
@@ -272,10 +352,38 @@ function PlaceBody({ details }: { details: PlaceDetails }) {
                 <Text style={styles.ingredientName}>{b.provider}</Text>
                 <Text style={styles.caption}>{b.availabilityNote}</Text>
               </View>
-              <Text style={styles.price}>{formatAed(b.priceAed)}</Text>
+              <Text style={styles.price}>{formatAed(b.priceAed)}/night</Text>
               <Icon name="external" size={16} color={tokens.colors.muted} />
             </PressScale>
           ))}
+        </View>
+      ) : null}
+
+      {hoursLines.length > 0 || extracted?.transit || gp?.phoneNumber ? (
+        <View style={styles.section}>
+          <SectionHeader title="Hours & info" />
+          <View style={styles.infoList}>
+            {gp?.phoneNumber ? <Text style={styles.ingredientName}>Phone: {gp.phoneNumber}</Text> : null}
+            {extracted?.transit ? <Text style={styles.ingredientName}>Transit: {extracted.transit}</Text> : null}
+            {hoursLines.map((line, idx) => (
+              <Text key={`${idx}-${line}`} style={styles.byline}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {gp?.topReview ? (
+        <View style={styles.section}>
+          <SectionHeader title="Top Google review" />
+          <View style={styles.reviewCard}>
+            <Text style={styles.reviewText}>“{gp.topReview.text}”</Text>
+            <Text style={styles.caption}>
+              — {gp.topReview.author}
+              {gp.topReview.rating != null ? ` · ★ ${gp.topReview.rating}` : ''}
+            </Text>
+          </View>
         </View>
       ) : null}
     </>
@@ -520,6 +628,47 @@ const styles = StyleSheet.create({
   stepText: {
     flex: 1,
     ...tokens.typography.body,
+    color: tokens.colors.ink,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  promoList: {
+    gap: 8,
+  },
+  promoCard: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.colors.category.recipe.well,
+  },
+  infoList: {
+    gap: 6,
+  },
+  reviewCard: {
+    padding: 16,
+    gap: 8,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.colors.surface2,
+  },
+  reviewText: {
+    fontFamily: tokens.fonts.display,
+    fontSize: 17,
+    lineHeight: 24,
     color: tokens.colors.ink,
   },
   stopRow: {

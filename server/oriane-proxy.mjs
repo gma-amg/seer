@@ -10,6 +10,27 @@ const METRO_HOST = '127.0.0.1';
 const METRO_PORT = Number(process.env.METRO_PORT || 8082);
 const ORIANE_BASE_URL = 'https://connect.oriane.xyz';
 const ORIANE_API_KEY = process.env.ORIANE_API_KEY || '';
+const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
+const GOOGLE_PLACES_TEXT_SEARCH_URL =
+  'https://places.googleapis.com/v1/places:searchText';
+const GOOGLE_PLACES_FIELD_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.location',
+  'places.rating',
+  'places.userRatingCount',
+  'places.priceLevel',
+  'places.googleMapsUri',
+  'places.websiteUri',
+  'places.internationalPhoneNumber',
+  'places.nationalPhoneNumber',
+  'places.currentOpeningHours.openNow',
+  'places.regularOpeningHours.weekdayDescriptions',
+  'places.primaryTypeDisplayName',
+  'places.editorialSummary',
+  'places.reviews',
+].join(',');
 
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -222,7 +243,13 @@ function normalizeOrianeResult(item, source) {
     platformType: item.platformType ?? null,
     profileHandle: item.profileHandle ? `@${item.profileHandle}` : '@unknown',
     profileDisplayName: item.profileDisplayName ?? null,
+    profilePictureUrl: item.profilePictureUrl ?? null,
+    profileVerified: Boolean(item.profileVerified),
     profileFollowersCount: item.profileFollowersCount ?? null,
+    durationSeconds:
+      typeof firstMedia?.duration === 'number'
+        ? Math.round(firstMedia.duration)
+        : null,
     title: item.title ?? null,
     caption: item.caption ?? null,
     thumbnailMediaUrl: item.thumbnailMediaUrl ?? null,
@@ -231,6 +258,18 @@ function normalizeOrianeResult(item, source) {
     likesCount: item.likesCount ?? null,
     commentsCount: item.commentsCount ?? null,
     hashtags: Array.isArray(item.hashtags) ? item.hashtags : [],
+    mentions: Array.isArray(item.mentions)
+      ? item.mentions
+          .map((m) =>
+            typeof m === 'string'
+              ? m
+              : m?.profileHandle
+                ? `@${m.profileHandle}`
+                : '',
+          )
+          .filter(Boolean)
+          .slice(0, 10)
+      : [],
     transcript: firstMedia?.transcript ?? null,
     onScreenText: Array.isArray(firstMedia?.onScreenText)
       ? firstMedia.onScreenText.slice(0, 12)
@@ -253,6 +292,165 @@ function normalizeOrianeResult(item, source) {
     latitude,
     longitude,
   };
+}
+
+const PRICE_LEVEL_LABELS = {
+  PRICE_LEVEL_FREE: 'Free',
+  PRICE_LEVEL_INEXPENSIVE: '$',
+  PRICE_LEVEL_MODERATE: '$$',
+  PRICE_LEVEL_EXPENSIVE: '$$$',
+  PRICE_LEVEL_VERY_EXPENSIVE: '$$$$',
+};
+
+function buildGooglePlaceQuery(normalized) {
+  const captionLines = (normalized.caption || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const pinLine = captionLines.find((l) => l.includes('📍'));
+  if (pinLine) {
+    const pinIdx = captionLines.indexOf(pinLine);
+    const cleaned = pinLine.replace(/📍/g, '').trim();
+    const next = captionLines[pinIdx + 1];
+    if (next && /\d/.test(next)) {
+      return `${cleaned} ${next}`.slice(0, 120);
+    }
+    if (cleaned.length >= 3) return cleaned.slice(0, 120);
+  }
+  const handleCandidates = [
+    ...(normalized.mentions || []),
+    ...(normalized.visualTags || []),
+  ].filter(
+    (h) =>
+      typeof h === 'string' &&
+      h.startsWith('@') &&
+      h.toLowerCase() !== (normalized.profileHandle || '').toLowerCase(),
+  );
+  const brandHandle = (handleCandidates[0] || '')
+    .replace(/^@/, '')
+    .replace(/_/g, ' ')
+    .trim();
+  const loc =
+    normalized.locationCompleteAddress ||
+    [normalized.locationName, normalized.locationCity].filter(Boolean).join(' ');
+  const combined = [brandHandle, loc].filter(Boolean).join(' ').trim();
+  if (combined.length >= 3 && (brandHandle || loc)) return combined.slice(0, 120);
+  return null;
+}
+
+async function lookupGooglePlace(query, coords) {
+  if (!GOOGLE_MAPS_API_KEY || !query) return { place: null, error: null };
+  const body = { textQuery: query, maxResultCount: 1 };
+  if (
+    coords &&
+    typeof coords.latitude === 'number' &&
+    typeof coords.longitude === 'number'
+  ) {
+    body.locationBias = {
+      circle: {
+        center: { latitude: coords.latitude, longitude: coords.longitude },
+        radius: 5000,
+      },
+    };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(GOOGLE_PLACES_TEXT_SEARCH_URL, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY,
+        'X-Goog-FieldMask': GOOGLE_PLACES_FIELD_MASK,
+      },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        place: null,
+        error: json?.error?.message || `Google Places HTTP ${res.status}`,
+      };
+    }
+    const p = json?.places?.[0];
+    if (!p) return { place: null, error: null };
+    const firstReview = Array.isArray(p.reviews) ? p.reviews[0] : null;
+    return {
+      place: {
+        placeId: p.id ?? null,
+        name: p.displayName?.text ?? query,
+        formattedAddress: p.formattedAddress ?? null,
+        latitude: p.location?.latitude ?? undefined,
+        longitude: p.location?.longitude ?? undefined,
+        rating: typeof p.rating === 'number' ? p.rating : null,
+        userRatingCount:
+          typeof p.userRatingCount === 'number' ? p.userRatingCount : null,
+        priceLevel: p.priceLevel
+          ? PRICE_LEVEL_LABELS[p.priceLevel] ?? null
+          : null,
+        openNow:
+          typeof p.currentOpeningHours?.openNow === 'boolean'
+            ? p.currentOpeningHours.openNow
+            : null,
+        weekdayHours: Array.isArray(p.regularOpeningHours?.weekdayDescriptions)
+          ? p.regularOpeningHours.weekdayDescriptions
+          : [],
+        phoneNumber:
+          p.internationalPhoneNumber ?? p.nationalPhoneNumber ?? null,
+        websiteUrl: p.websiteUri ?? null,
+        googleMapsUrl: p.googleMapsUri ?? null,
+        primaryType: p.primaryTypeDisplayName?.text ?? null,
+        editorialSummary: p.editorialSummary?.text ?? null,
+        topReview: firstReview?.text?.text
+          ? {
+              author: firstReview.authorAttribution?.displayName ?? 'Google Reviewer',
+              rating: typeof firstReview.rating === 'number' ? firstReview.rating : null,
+              text: firstReview.text.text.slice(0, 220),
+            }
+          : null,
+      },
+      error: null,
+    };
+  } catch (err) {
+    return {
+      place: null,
+      error: err instanceof Error ? err.message : 'Google Places lookup failed',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleGooglePlacesSearch(req, res) {
+  if (!GOOGLE_MAPS_API_KEY) {
+    return sendJson(res, 503, {
+      ok: false,
+      reason: 'not_configured',
+      message: 'GOOGLE_MAPS_API_KEY is not configured on the server.',
+    });
+  }
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, 400, { ok: false, error: err.message });
+  }
+  const query =
+    body && typeof body === 'object' && typeof body.query === 'string'
+      ? body.query.trim()
+      : '';
+  if (!query) {
+    return sendJson(res, 400, { ok: false, error: 'Missing place query.' });
+  }
+  const { place, error } = await lookupGooglePlace(query, {
+    latitude: body.latitude,
+    longitude: body.longitude,
+  });
+  if (error) {
+    return sendJson(res, 502, { ok: false, reason: 'upstream_error', message: error });
+  }
+  return sendJson(res, 200, { ok: true, place });
 }
 
 async function handleOrianeReel(req, res) {
@@ -314,9 +512,15 @@ async function handleOrianeReel(req, res) {
       ? searchRes.json?.data?.results?.[0]
       : null;
     if (searchHit) {
+      const normalized = normalizeOrianeResult(searchHit, 'oriane_search');
+      const placeQuery = buildGooglePlaceQuery(normalized);
+      const { place: googlePlace } = await lookupGooglePlace(placeQuery, {
+        latitude: normalized.latitude,
+        longitude: normalized.longitude,
+      });
       return sendJson(res, 200, {
         ok: true,
-        data: normalizeOrianeResult(searchHit, 'oriane_search'),
+        data: { ...normalized, googlePlace },
       });
     }
 
@@ -349,9 +553,15 @@ async function handleOrianeReel(req, res) {
       ? acquireRes.json?.data?.results?.[0]
       : null;
     if (acquireHit) {
+      const normalized = normalizeOrianeResult(acquireHit, 'oriane_acquire');
+      const placeQuery = buildGooglePlaceQuery(normalized);
+      const { place: googlePlace } = await lookupGooglePlace(placeQuery, {
+        latitude: normalized.latitude,
+        longitude: normalized.longitude,
+      });
       return sendJson(res, 200, {
         ok: true,
-        data: normalizeOrianeResult(acquireHit, 'oriane_acquire'),
+        data: { ...normalized, googlePlace },
       });
     }
 
@@ -405,7 +615,21 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, {
       ok: true,
       orianeConfigured: Boolean(ORIANE_API_KEY),
+      googlePlacesConfigured: Boolean(GOOGLE_MAPS_API_KEY),
     });
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/places/search') {
+    Promise.resolve(handleGooglePlacesSearch(req, res)).catch((err) => {
+      if (!res.headersSent) {
+        sendJson(res, 500, {
+          ok: false,
+          reason: 'internal_error',
+          message: err instanceof Error ? err.message : 'Unexpected proxy error',
+        });
+      }
+    });
+    return;
   }
 
   if (req.method === 'POST' && urlPath === '/api/oriane/reel') {
