@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,338 +11,381 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import { CategoryFolderCard } from '@/components/CategoryFolderCard';
 import { ReelCard } from '@/components/ReelCard';
 import { StateView } from '@/components/StateView';
-import { VaultMap } from '@/components/VaultMap';
+import { SeerLogo } from '@/components/Brand';
+import { WorldPreview } from '@/components/WorldPreview';
 import { useReels } from '@/hooks/useReels';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
 import { extractMapPins } from '@/utils/mapPins';
 
-const FOLDER_ORDER: ReelCategory[] = ['recipe', 'course', 'place', 'itinerary'];
+const FOLDERS: ReelCategory[][] = [
+  ['recipe', 'place'],
+  ['itinerary', 'course'],
+];
 
-export default function VaultScreen() {
+export default function HomeScreen() {
   const router = useRouter();
   const {
     reels,
-    filteredReels,
     categoryCounts,
+    filteredReels,
     searchQuery,
     setSearchQuery,
-    status,
-    errorMessage,
     clearFilters,
-    retry,
   } = useReels();
-
-  const isSearching = searchQuery.trim().length > 0;
-
-  const latestByCategory = useMemo(() => {
-    const map: Partial<Record<ReelCategory, string>> = {};
-    for (const reel of reels) {
-      if (!map[reel.category]) {
-        map[reel.category] = reel.title;
-      }
-    }
-    return map;
-  }, [reels]);
-
-  const mapPins = useMemo(() => extractMapPins(reels), [reels]);
-
-  const handleOpenFolder = (category: ReelCategory) => {
-    router.push(`/folder/${category}`);
-  };
-
-  const handleOpenReel = (reel: ReelItem) => {
-    router.push(`/reel/${reel.id}`);
-  };
-
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const searchRef = useRef<TextInput>(null);
+  const pins = useMemo(() => extractMapPins(reels), [reels]);
+  const recent = useMemo(
+    () =>
+      [...reels]
+        .sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))
+        .slice(0, 8),
+    [reels],
+  );
+  const openReel = (reel: ReelItem) => router.push(`/reel/${reel.id}`);
+  const openSave = () =>
+    router.push({ pathname: '/add', params: { url: url.trim() } });
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brandTitle}>Seer</Text>
-          <Text style={styles.subtitle}>
-            Vault · {reels.length} saved · UAE (AED)
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => router.push('/add')}
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && styles.addButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Add a reel"
-        >
-          <Ionicons name="add" size={16} color={tokens.colors.textOnAccent} />
-          <Text style={styles.addButtonText}>Add Reel</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.controls}>
-        <View style={styles.searchBar}>
-          <Ionicons
-            name="search-outline"
-            size={16}
-            color={tokens.colors.textMuted}
-          />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search all saved reels..."
-            placeholderTextColor={tokens.colors.textMuted}
-            style={styles.searchInput}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {isSearching && (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <SeerLogo />
+          <View style={styles.headerActions}>
             <Pressable
-              onPress={() => setSearchQuery('')}
-              hitSlop={8}
-              accessibilityLabel="Clear search"
+              style={styles.circle}
+              onPress={() => {
+                setSearchOpen(!searchOpen);
+                setSearchQuery('');
+                requestAnimationFrame(() => searchRef.current?.focus());
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={
+                searchOpen ? 'Close search' : 'Search your saves'
+              }
             >
               <Ionicons
-                name="close-circle"
-                size={16}
-                color={tokens.colors.textMuted}
+                name={searchOpen ? 'close-outline' : 'search-outline'}
+                size={19}
+                color={tokens.colors.textPrimary}
               />
             </Pressable>
-          )}
+            <Pressable
+              style={styles.circle}
+              onPress={() => router.push('/profile')}
+              accessibilityRole="button"
+              accessibilityLabel="Your profile"
+            >
+              <Ionicons
+                name="person-outline"
+                size={18}
+                color={tokens.colors.textPrimary}
+              />
+            </Pressable>
+          </View>
         </View>
-      </View>
-
-      {status === 'loading' ? (
-        <View style={styles.stateWrapper}>
-          <StateView
-            variant="loading"
-            title="Loading your vault..."
-            description="Fetching saved reels and folders."
-          />
-        </View>
-      ) : status === 'error' ? (
-        <View style={styles.stateWrapper}>
-          <StateView
-            variant="error"
-            title="Could not load vault"
-            description={errorMessage ?? 'Please try again in a moment.'}
-            actionLabel="Retry"
-            onAction={retry}
-          />
-        </View>
-      ) : isSearching ? (
-        <FlatList
-          data={filteredReels}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={
-            <Text style={styles.sectionLabel}>
-              Search results ({filteredReels.length})
-            </Text>
-          }
-          renderItem={({ item }) => (
-            <ReelCard reel={item} onPress={handleOpenReel} />
-          )}
-          ListEmptyComponent={
-            <StateView
-              variant="empty"
-              title="No matching reels"
-              description="Try a different keyword or browse your category folders."
-              actionLabel="Clear search"
-              onAction={clearFilters}
+        {searchOpen ? (
+          <View style={styles.search}>
+            <TextInput
+              ref={searchRef}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search your saves…"
+              placeholderTextColor={tokens.colors.textMuted}
+              style={styles.input}
+              autoCapitalize="none"
+              accessibilityLabel="Search your saves"
             />
-          }
-        />
-      ) : (
-        <ScrollView contentContainerStyle={styles.folderScrollContent}>
-          <View style={styles.mapSection}>
-            <View style={styles.mapSectionHeader}>
-              <Text style={styles.sectionLabelInline}>Saved Places Map</Text>
-              <Pressable
+            <Text style={styles.caption}>{filteredReels.length} saves</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.intro}>
+              <Text style={styles.greeting}>{greeting}</Text>
+              <Text style={styles.title}>
+                Your little world, all in one place.
+              </Text>
+            </View>
+            <View style={styles.saveArea}>
+              <View style={styles.note} accessible={false}>
+                <Text style={styles.hand}>start here</Text>
+                <Svg width={33} height={29} viewBox="0 0 33 29">
+                  <Path
+                    d="M2 3 Q21 -1 27 20 M20 16 L28 22 L30 13"
+                    fill="none"
+                    stroke={tokens.colors.link}
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </View>
+              <View style={styles.saveBar}>
+                <TextInput
+                  value={url}
+                  onChangeText={setUrl}
+                  placeholder="Paste a link you love…"
+                  placeholderTextColor={tokens.colors.textMuted}
+                  style={styles.input}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  returnKeyType="go"
+                  onSubmitEditing={openSave}
+                  accessibilityLabel="Link to save"
+                />
+                <Pressable
+                  onPress={openSave}
+                  style={({ pressed }) => [
+                    styles.saveButton,
+                    pressed && { transform: [{ scale: 0.97 }] },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save it"
+                >
+                  <Ionicons
+                    name="add"
+                    size={26}
+                    color={tokens.colors.surface}
+                  />
+                </Pressable>
+              </View>
+              <Text style={styles.helper}>
+                Works with TikTok and Instagram links.
+              </Text>
+            </View>
+          </>
+        )}
+        {searchOpen ? (
+          <View style={styles.searchResults}>
+            {filteredReels.map((reel) => (
+              <ReelCard key={reel.id} reel={reel} onPress={openReel} />
+            ))}
+            {filteredReels.length === 0 && (
+              <StateView
+                variant="empty"
+                title="Not in your scrapbook yet."
+                description="Try another word, or save something new."
+                actionLabel="Clear search"
+                onAction={clearFilters}
+              />
+            )}
+          </View>
+        ) : (
+          <>
+            <View style={styles.section}>
+              <SectionHeader
+                title="Your world"
+                action="See map"
                 onPress={() => router.push('/map')}
-                style={styles.expandButton}
-                accessibilityRole="button"
-                accessibilityLabel="Expand map"
-              >
-                <Text style={styles.expandButtonText}>Expand</Text>
-                <Ionicons
-                  name="expand-outline"
-                  size={13}
-                  color={tokens.colors.textPrimary}
-                />
-              </Pressable>
+              />
+              <WorldPreview
+                pins={pins}
+                trips={categoryCounts.itinerary}
+                onPress={() => router.push('/map')}
+              />
             </View>
-            <VaultMap
-              pins={mapPins}
-              height={210}
-              onOpenReel={(reelId) => router.push(`/reel/${reelId}`)}
-            />
-          </View>
-
-          <View style={styles.foldersSection}>
-            <Text style={styles.sectionLabel}>Folders</Text>
-            <View style={styles.folderGrid}>
-              <View style={styles.folderRow}>
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[0]}
-                  count={categoryCounts[FOLDER_ORDER[0]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[0]]}
-                  onPress={handleOpenFolder}
-                />
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[1]}
-                  count={categoryCounts[FOLDER_ORDER[1]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[1]]}
-                  onPress={handleOpenFolder}
-                />
-              </View>
-              <View style={styles.folderRow}>
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[2]}
-                  count={categoryCounts[FOLDER_ORDER[2]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[2]]}
-                  onPress={handleOpenFolder}
-                />
-                <CategoryFolderCard
-                  category={FOLDER_ORDER[3]}
-                  count={categoryCounts[FOLDER_ORDER[3]]}
-                  latestTitle={latestByCategory[FOLDER_ORDER[3]]}
-                  onPress={handleOpenFolder}
-                />
+            <View style={styles.section}>
+              <SectionHeader
+                title="Collections"
+                action="See all"
+                onPress={() => router.push('/library')}
+              />
+              <View style={styles.grid}>
+                {FOLDERS.map((row, i) => (
+                  <View key={i} style={styles.folderRow}>
+                    {row.map((category) => (
+                      <CategoryFolderCard
+                        key={category}
+                        category={category}
+                        count={categoryCounts[category]}
+                        onPress={(value) => router.push(`/folder/${value}`)}
+                      />
+                    ))}
+                  </View>
+                ))}
               </View>
             </View>
-          </View>
-        </ScrollView>
-      )}
+            <View style={styles.section}>
+              <SectionHeader
+                title="Recently saved"
+                action="See all"
+                onPress={() => router.push('/library')}
+              />
+              {recent.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.recent}
+                  contentContainerStyle={styles.recentContent}
+                >
+                  {recent.map((reel) => (
+                    <ReelCard
+                      key={reel.id}
+                      reel={reel}
+                      compact
+                      onPress={openReel}
+                    />
+                  ))}
+                </ScrollView>
+              ) : (
+                <StateView
+                  variant="empty"
+                  title="Your little world is waiting to be filled."
+                  description="Start with a link you love."
+                  actionLabel="Save something"
+                  onAction={openSave}
+                />
+              )}
+            </View>
+          </>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
+function SectionHeader({
+  title,
+  action,
+  onPress,
+}: {
+  title: string;
+  action: string;
+  onPress: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <Pressable
+        style={styles.textButton}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${action}: ${title}`}
+      >
+        <Text style={styles.link}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+}
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: tokens.colors.background,
+  safe: { flex: 1, backgroundColor: tokens.colors.background },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'web' ? 54 : 16,
+    paddingBottom: tokens.layout.scrollBottom,
   },
   header: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.sm,
+  },
+  headerActions: { flexDirection: 'row', gap: 8 },
+  circle: {
+    width: 44,
+    height: 44,
+    borderRadius: 99,
     backgroundColor: tokens.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.border,
-  },
-  brandTitle: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: tokens.colors.accent,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radius.pill,
-  },
-  addButtonPressed: {
-    opacity: 0.85,
-  },
-  addButtonText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textOnAccent,
-  },
-  controls: {
-    backgroundColor: tokens.colors.surface,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.border,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.surfaceMuted,
     borderWidth: 1,
     borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  searchInput: {
-    flex: 1,
+  intro: { marginTop: 30, gap: 8 },
+  greeting: { ...tokens.typography.small, color: tokens.colors.textSecondary },
+  title: { ...tokens.typography.title, color: tokens.colors.textPrimary },
+  saveArea: { marginTop: 24 },
+  note: {
+    position: 'absolute',
+    right: 64,
+    top: -30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    transform: [{ rotate: '-5deg' }],
+  },
+  hand: {
+    fontFamily: tokens.fonts.hand,
+    fontSize: 21,
+    color: tokens.colors.link,
+  },
+  saveBar: {
+    minHeight: 64,
+    padding: 6,
+    paddingLeft: 20,
+    borderRadius: 99,
+    backgroundColor: tokens.colors.surface,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    boxShadow: '0 10px 30px rgba(43,33,29,0.05)',
+  },
+  input: {
     ...tokens.typography.body,
     color: tokens.colors.textPrimary,
-    paddingVertical: 0,
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 10,
   },
-  sectionLabel: {
+  saveButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 99,
+    backgroundColor: tokens.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helper: {
     ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: tokens.spacing.md,
+    fontSize: 13,
+    lineHeight: 19,
+    color: tokens.colors.textSecondary,
+    marginTop: 10,
+    marginLeft: 20,
   },
-  folderScrollContent: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-  },
-  folderGrid: {
-    gap: tokens.spacing.md,
-  },
-  folderRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.md,
-  },
-  mapSection: {
-    gap: tokens.spacing.sm,
-  },
-  foldersSection: {
-    marginTop: tokens.spacing.xl,
-  },
-  mapSectionHeader: {
+  section: { marginTop: 36 },
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 8,
   },
-  sectionLabelInline: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  expandButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: tokens.radius.sm,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-  },
-  expandButtonText: {
-    ...tokens.typography.micro,
+  sectionTitle: {
+    ...tokens.typography.section,
     color: tokens.colors.textPrimary,
   },
-  listContent: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
+  textButton: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
+  link: {
+    ...tokens.typography.small,
+    color: tokens.colors.textPrimary,
+    textDecorationLine: 'underline',
   },
-  separator: {
-    height: tokens.spacing.md,
+  grid: { gap: 24 },
+  folderRow: { flexDirection: 'row', gap: 12 },
+  recent: { marginHorizontal: -20 },
+  recentContent: { paddingHorizontal: 20, gap: 12, paddingBottom: 8 },
+  search: {
+    marginTop: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: tokens.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  stateWrapper: {
-    padding: tokens.spacing.lg,
-  },
+  caption: { ...tokens.typography.caption, color: tokens.colors.textSecondary },
+  searchResults: { marginTop: 24, gap: 16 },
 });

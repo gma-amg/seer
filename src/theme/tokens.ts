@@ -1,42 +1,65 @@
-/**
- * Central design tokens for Seer.
- * Currently styled as a clean wireframe so a designer can reskin
- * the entire app from this single file without touching screen logic.
- */
+/** Seer design kit v2 (soft white), shared by native and web. */
 export const tokens = {
   colors: {
     // Surfaces
-    canvasOuter: '#E5E7EB', // Desktop backdrop around mobile frame
-    background: '#FAFAFA',
+    canvasOuter: '#F3F0EB',
+    background: '#FAFAF7',
     surface: '#FFFFFF',
-    surfaceMuted: '#F3F4F6',
+    surfaceMuted: '#F3F0EB',
 
     // Borders
-    border: '#E5E7EB',
-    borderStrong: '#D1D5DB',
+    border: '#ECE8E2',
+    borderStrong: '#ECE8E2',
 
     // Text
-    textPrimary: '#111827',
-    textSecondary: '#4B5563',
-    textMuted: '#9CA3AF',
+    textPrimary: '#2B211D',
+    textSecondary: '#6E6259',
+    textMuted: '#6E6259',
     textOnAccent: '#FFFFFF',
 
-    // Interactive / Accent (neutral wireframe black)
-    accent: '#111827',
-    accentSubtle: '#F3F4F6',
+    accent: '#D8452B',
+    accentSubtle: '#F6E3DE',
+    link: '#2F4DB0',
+    glass: 'rgba(255,255,255,0.55)',
+    glassNav: 'rgba(255,255,255,0.92)',
+    butter: '#FBEDC0',
 
     // Feedback
-    danger: '#B91C1C',
-    dangerBg: '#FEF2F2',
-    success: '#047857',
-    successBg: '#ECFDF5',
+    danger: '#D8452B',
+    dangerBg: '#F6E3DE',
+    success: '#6F9A6B',
+    successBg: '#E2F0F1',
 
-    // Category tags (subtle wireframe differentiation)
+    // Folder tints and single-colour line art from the supplied kit.
     category: {
-      recipe: { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
-      course: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
-      place: { bg: '#D1FAE5', text: '#065F46', border: '#A7F3D0' },
-      itinerary: { bg: '#EDE9FE', text: '#5B21B6', border: '#DDD6FE' },
+      recipe: {
+        bg: '#F6E3DE',
+        text: '#D8452B',
+        border: '#F2A99B',
+        glow: '#F2A99B',
+        glow2: '#F5CE5A',
+      },
+      place: {
+        bg: '#E3E8F6',
+        text: '#2F4DB0',
+        border: '#DCE3F5',
+        glow: '#8EA2E0',
+        glow2: '#A9D6DB',
+      },
+      itinerary: {
+        bg: '#F8EDC9',
+        text: '#D8452B',
+        border: '#FBEDC0',
+        glow: '#F5CE5A',
+        glow2: '#F2A99B',
+      },
+      course: {
+        bg: '#E2F0F1',
+        text: '#6F9A6B',
+        border: '#B5D3A8',
+        glow: '#A9D6DB',
+        glow2: '#B5D3A8',
+      },
     },
   },
 
@@ -50,22 +73,66 @@ export const tokens = {
   },
 
   radius: {
-    sm: 6,
-    md: 10,
-    lg: 14,
+    sm: 10,
+    md: 20,
+    lg: 24,
     pill: 999,
   },
 
+  fonts: {
+    display: 'Fraunces',
+    brand: 'FrauncesBrand',
+    body: 'DMSans',
+    medium: 'DMSansMedium',
+    bold: 'DMSansBold',
+    hand: 'CaveatBrush',
+  },
   typography: {
-    title: { fontSize: 22, fontWeight: '700' as const, lineHeight: 28 },
-    heading: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22 },
-    body: { fontSize: 14, fontWeight: '400' as const, lineHeight: 20 },
-    caption: { fontSize: 12, fontWeight: '500' as const, lineHeight: 16 },
-    micro: { fontSize: 11, fontWeight: '600' as const, lineHeight: 14 },
+    title: {
+      fontFamily: 'Fraunces',
+      fontSize: 34,
+      fontWeight: '400' as const,
+      lineHeight: 38,
+      letterSpacing: -0.85,
+    },
+    section: {
+      fontFamily: 'Fraunces',
+      fontSize: 24,
+      fontWeight: '400' as const,
+      lineHeight: 28,
+      letterSpacing: -0.48,
+    },
+    heading: {
+      fontFamily: 'Fraunces',
+      fontSize: 18,
+      fontWeight: '400' as const,
+      lineHeight: 22,
+    },
+    body: {
+      fontFamily: 'DMSans',
+      fontSize: 16,
+      fontWeight: '400' as const,
+      lineHeight: 24,
+    },
+    cardTitle: { fontFamily: 'DMSansMedium', fontSize: 14, lineHeight: 19 },
+    caption: {
+      fontFamily: 'DMSans',
+      fontSize: 12,
+      fontWeight: '400' as const,
+      lineHeight: 16,
+    },
+    small: { fontFamily: 'DMSans', fontSize: 14, lineHeight: 20 },
+    micro: {
+      fontFamily: 'DMSansMedium',
+      fontSize: 11,
+      fontWeight: '500' as const,
+      lineHeight: 14,
+    },
   },
 
   layout: {
     mobileFrameMaxWidth: 430,
-    tabBarHeight: 62,
+    tabBarHeight: 64,
+    scrollBottom: 120,
   },
 } as const;

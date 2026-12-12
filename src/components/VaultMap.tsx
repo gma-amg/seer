@@ -40,25 +40,25 @@ function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F4F6; }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #FAFAF7; }
     .seer-pin {
       width: 24px;
       height: 24px;
       border-radius: 999px;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      border: 1.5px solid #2F4DB0;
+      box-shadow: 0 4px 12px rgba(43,33,29,0.08);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #FFFFFF;
+      color: #2B211D;
       font: 700 11px/1 system-ui, -apple-system, sans-serif;
       transition: transform 0.12s ease;
     }
-    .seer-pin.place { background: #065F46; }
-    .seer-pin.itinerary { background: #5B21B6; }
+    .seer-pin.place { background: #FFFFFF; border-color: #2F4DB0; color: #2F4DB0; }
+    .seer-pin.itinerary { background: #FFFFFF; border-color: #6F9A6B; color: #6F9A6B; }
     .seer-pin.selected {
       transform: scale(1.22);
-      border-color: #111827;
+      border-color: #2B211D;
       z-index: 999;
     }
     .leaflet-control-attribution { font-size: 9px !important; }
@@ -187,7 +187,7 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
               color={tokens.colors.textMuted}
             />
             <Text style={styles.nativeFallbackText}>
-              {pins.length} saved pins in Dubai
+              {pins.length} saved pins · open the web app for the live map
             </Text>
           </View>
         )}
@@ -195,11 +195,18 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
 
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#065F46' }]} />
+          <View
+            style={[styles.legendDot, { backgroundColor: tokens.colors.link }]}
+          />
           <Text style={styles.legendText}>Places</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#5B21B6' }]} />
+          <View
+            style={[
+              styles.legendDot,
+              { backgroundColor: tokens.colors.success },
+            ]}
+          />
           <Text style={styles.legendText}>Itinerary stops</Text>
         </View>
         <Text style={styles.legendCount}>{pins.length} pins</Text>

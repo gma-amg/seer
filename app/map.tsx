@@ -32,10 +32,7 @@ export default function FullMapScreen() {
   const mapHeight = Math.max(240, Math.min(440, windowHeight - 310));
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-    >
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <View style={styles.filterRow}>
         {(
           [
@@ -92,6 +89,8 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: tokens.spacing.md,
     paddingVertical: 6,
     borderRadius: tokens.radius.pill,
@@ -100,8 +99,8 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.surface,
   },
   chipActive: {
-    backgroundColor: tokens.colors.accent,
-    borderColor: tokens.colors.accent,
+    backgroundColor: tokens.colors.textPrimary,
+    borderColor: tokens.colors.textPrimary,
   },
   chipText: {
     ...tokens.typography.caption,

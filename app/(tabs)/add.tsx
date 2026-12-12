@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,9 +9,10 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
+import { EyeE } from '@/components/Brand';
 import { ReelCard } from '@/components/ReelCard';
 import { useReelsStore } from '@/context/ReelsContext';
 import {
@@ -39,18 +40,18 @@ type ScreenMode =
 const PIPELINE_STEPS: { key: PipelineStep; label: string; detail: string }[] = [
   {
     key: 'oriane',
-    label: 'Fetching from Oriane',
-    detail: 'Transcript, on-screen text, caption & frames',
+    label: 'Reading your save',
+    detail: 'Looking at the caption, video and transcript',
   },
   {
     key: 'classify',
-    label: 'Classifying reel',
-    detail: 'Sorting into Recipe, Courses, Place, or Itinerary',
+    label: 'Finding the little details',
+    detail: 'A recipe, a place, a trip or something to learn',
   },
   {
     key: 'enrich',
-    label: 'Adding UAE (AED) layer',
-    detail: 'Prices, links, map pins & structured notes',
+    label: 'Putting it all together',
+    detail: 'Useful notes, places and estimated prices in AED',
   },
 ];
 
@@ -65,11 +66,20 @@ function stepIndex(step: PipelineStep): number {
 
 export default function AddReelScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ url?: string }>();
   const { addReel } = useReelsStore();
 
   const [url, setUrl] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [mode, setMode] = useState<ScreenMode>({ kind: 'idle' });
+  useEffect(() => {
+    if (typeof params.url === 'string' && params.url) {
+      setUrl(params.url);
+      setMode({ kind: 'idle' });
+      setValidationError(null);
+      router.setParams({ url: undefined });
+    }
+  }, [params.url, router]);
 
   // Fallback form state (when a reel isn't in Oriane's index yet)
   const [fallbackCategory, setFallbackCategory] =
@@ -99,7 +109,9 @@ export default function AddReelScreen() {
       setMode({ kind: 'success', reel: result.reel });
       setUrl('');
     } else if (result.reason === 'error') {
-      setValidationError(result.message ?? 'Oriane API request failed.');
+      setValidationError(
+        result.message ?? 'We could not read this link. Please try again.',
+      );
       setMode({ kind: 'idle' });
     } else {
       setFallbackTitle('');
@@ -135,9 +147,9 @@ export default function AddReelScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Add Reel</Text>
+        <Text style={styles.headerTitle}>Save something</Text>
         <Text style={styles.headerSubtitle}>
-          Paste an Instagram or TikTok link to extract & sort
+          A little inspiration, a place, your next favourite recipe.
         </Text>
       </View>
 
@@ -147,7 +159,7 @@ export default function AddReelScreen() {
       >
         <View style={styles.card}>
           <View style={styles.labelRow}>
-            <Text style={styles.fieldLabel}>Reel URL</Text>
+            <Text style={styles.fieldLabel}>Instagram or TikTok link</Text>
             {detectedPlatform ? (
               <View style={styles.platformBadge}>
                 <Text style={styles.platformBadgeText}>
@@ -201,17 +213,22 @@ export default function AddReelScreen() {
               pressed && styles.buttonPressed,
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Analyze Reel"
+            accessibilityLabel="Save it"
           >
             <Text style={styles.primaryButtonText}>
-              {mode.kind === 'processing' ? 'Processing...' : 'Analyze Reel'}
+              {mode.kind === 'processing' ? 'Reading your save…' : 'Save it'}
             </Text>
           </Pressable>
         </View>
 
         {mode.kind === 'processing' ? (
           <View style={styles.card}>
-            <Text style={styles.sectionHeading}>Processing pipeline</Text>
+            <View style={styles.readingMark}>
+              <EyeE size={72} animate />
+            </View>
+            <Text style={styles.sectionHeading}>
+              Seer is reading your save…
+            </Text>
             <View style={styles.stepsList}>
               {PIPELINE_STEPS.map((s, idx) => {
                 const currentIdx = stepIndex(mode.step);
@@ -262,8 +279,8 @@ export default function AddReelScreen() {
                 color={tokens.colors.textPrimary}
               />
               <Text style={styles.fallbackBannerText}>
-                Not in Oriane&apos;s index yet. Pick a folder and add a quick
-                note so you can still save it.
+                This save needs a little help. Choose a collection and add a
+                title to keep it in your scrapbook.
               </Text>
             </View>
 
@@ -307,17 +324,14 @@ export default function AddReelScreen() {
             />
 
             <View style={styles.actionRow}>
-              <Pressable
-                onPress={resetScreen}
-                style={styles.secondaryButton}
-              >
+              <Pressable onPress={resetScreen} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleSaveFallback}
                 style={[styles.primaryButton, styles.flexButton]}
               >
-                <Text style={styles.primaryButtonText}>Save to Vault</Text>
+                <Text style={styles.primaryButtonText}>Save to collection</Text>
               </Pressable>
             </View>
           </View>
@@ -325,6 +339,7 @@ export default function AddReelScreen() {
 
         {mode.kind === 'success' ? (
           <View style={styles.successBlock}>
+            <Text style={styles.hand}>got it!</Text>
             <View style={styles.successBanner}>
               <Ionicons
                 name="checkmark-circle"
@@ -333,10 +348,6 @@ export default function AddReelScreen() {
               />
               <Text style={styles.successBannerText}>
                 Saved to {CATEGORY_LABELS[mode.reel.category]} folder
-                {mode.reel.category === 'place' ||
-                mode.reel.category === 'itinerary'
-                  ? ' & pinned on Vault Map'
-                  : ''}
               </Text>
             </View>
 
@@ -353,17 +364,14 @@ export default function AddReelScreen() {
             ) : null}
 
             <View style={styles.actionRow}>
-              <Pressable
-                onPress={resetScreen}
-                style={styles.secondaryButton}
-              >
-                <Text style={styles.secondaryButtonText}>Add Another</Text>
+              <Pressable onPress={resetScreen} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>Save another</Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push(`/reel/${mode.reel.id}`)}
-                style={[styles.primaryButton, styles.flexButton]}
+                style={[styles.secondaryButton, styles.flexButton]}
               >
-                <Text style={styles.primaryButtonText}>Open Card</Text>
+                <Text style={styles.secondaryButtonText}>Open save</Text>
               </Pressable>
             </View>
           </View>
@@ -411,12 +419,9 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.background,
   },
   header: {
-    paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.md,
-    backgroundColor: tokens.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.border,
+    paddingHorizontal: 20,
+    paddingTop: 38,
+    paddingBottom: 24,
   },
   headerTitle: {
     ...tokens.typography.title,
@@ -428,8 +433,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   scrollContent: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
+    padding: 20,
+    paddingBottom: tokens.layout.scrollBottom,
     gap: tokens.spacing.lg,
   },
   card: {
@@ -466,9 +471,9 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.surfaceMuted,
     borderWidth: 1,
     borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.pill,
     paddingHorizontal: tokens.spacing.md,
-    height: 44,
+    height: 52,
   },
   input: {
     flex: 1,
@@ -482,7 +487,8 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     backgroundColor: tokens.colors.accent,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.pill,
+    minHeight: 52,
     paddingVertical: 12,
     paddingHorizontal: tokens.spacing.lg,
     alignItems: 'center',
@@ -495,15 +501,16 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   primaryButtonText: {
-    ...tokens.typography.heading,
-    fontSize: 14,
+    ...tokens.typography.body,
+    fontFamily: tokens.fonts.medium,
     color: tokens.colors.textOnAccent,
   },
   secondaryButton: {
+    minHeight: 48,
     borderWidth: 1,
     borderColor: tokens.colors.borderStrong,
     backgroundColor: tokens.colors.surface,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.pill,
     paddingVertical: 12,
     paddingHorizontal: tokens.spacing.lg,
     alignItems: 'center',
@@ -552,7 +559,7 @@ const styles = StyleSheet.create({
   },
   stepTitle: {
     ...tokens.typography.body,
-    fontWeight: '600',
+    fontFamily: tokens.fonts.medium,
     color: tokens.colors.textSecondary,
   },
   stepTitleActive: {
@@ -581,6 +588,8 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: tokens.spacing.md,
     paddingVertical: 6,
     borderRadius: tokens.radius.pill,
@@ -589,8 +598,8 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.surface,
   },
   chipActive: {
-    backgroundColor: tokens.colors.accent,
-    borderColor: tokens.colors.accent,
+    backgroundColor: tokens.colors.textPrimary,
+    borderColor: tokens.colors.textPrimary,
   },
   chipText: {
     ...tokens.typography.caption,
@@ -633,13 +642,17 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   sectionLabel: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    ...tokens.typography.section,
+    color: tokens.colors.textPrimary,
   },
   samplesList: {
     gap: tokens.spacing.sm,
+  },
+  readingMark: { alignItems: 'center', paddingVertical: 16 },
+  hand: {
+    fontFamily: tokens.fonts.hand,
+    fontSize: 28,
+    color: tokens.colors.link,
   },
   sampleRow: {
     flexDirection: 'row',

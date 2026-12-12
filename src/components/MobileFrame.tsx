@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   phoneShell: {
     width: tokens.layout.mobileFrameMaxWidth,
     flex: 1,
-    maxHeight: 860,
+    maxHeight: 960,
     backgroundColor: tokens.colors.background,
     borderRadius: 24,
     borderWidth: 1,
