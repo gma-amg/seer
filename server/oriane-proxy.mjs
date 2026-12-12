@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import net from 'node:net';
+
+const require = createRequire(import.meta.url);
 
 const LISTEN_PORT = Number(process.env.PORT || 8081);
 const METRO_HOST = '127.0.0.1';
@@ -442,10 +445,10 @@ const START_METRO = process.argv.includes('--start-metro');
 
 let metroChild = null;
 if (START_METRO) {
-  const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const expoCliPath = require.resolve('expo/bin/cli');
   metroChild = spawn(
-    npxBin,
-    ['expo', 'start', '--web', '--port', String(METRO_PORT)],
+    process.execPath,
+    [expoCliPath, 'start', '--web', '--port', String(METRO_PORT)],
     { stdio: 'inherit' },
   );
   const shutdown = () => {
@@ -456,6 +459,10 @@ if (START_METRO) {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  metroChild.on('error', (err) => {
+    console.error('[seer-proxy] Failed to start Metro:', err.message);
+    server.close(() => process.exit(1));
+  });
   metroChild.on('exit', (code) => {
     server.close(() => process.exit(code ?? 0));
   });
