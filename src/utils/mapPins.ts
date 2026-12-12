@@ -77,9 +77,7 @@ export function extractMapPins(reels: ReelItem[]): MapPin[] {
           latitude: stop.latitude,
           longitude: stop.longitude,
           thumbnailUrl: reel.orianeData?.thumbnailMediaUrl ?? null,
-          googleMapsUrl: `https://maps.google.com/?q=${encodeURIComponent(
-            `${stop.title} ${stop.area}`,
-          )}`,
+          googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${stop.latitude},${stop.longitude}`,
         });
       }
     }
