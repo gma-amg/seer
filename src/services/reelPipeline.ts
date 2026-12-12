@@ -275,10 +275,16 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'rooftop',
   ];
 
-  for (const w of recipeWords) if (corpus.includes(w)) score.recipe += 2;
-  for (const w of courseWords) if (corpus.includes(w)) score.course += 2;
-  for (const w of itineraryWords) if (corpus.includes(w)) score.itinerary += 2;
-  for (const w of placeWords) if (corpus.includes(w)) score.place += 2;
+  const hasWord = (word: string) =>
+    new RegExp(
+      `(^|[^a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`,
+      'i',
+    ).test(corpus);
+
+  for (const w of recipeWords) if (hasWord(w)) score.recipe += 2;
+  for (const w of courseWords) if (hasWord(w)) score.course += 2;
+  for (const w of itineraryWords) if (hasWord(w)) score.itinerary += 2;
+  for (const w of placeWords) if (hasWord(w)) score.place += 2;
   if (data.locationName || data.locationCity) score.place += 2;
 
   const ranked = (
