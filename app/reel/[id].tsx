@@ -11,18 +11,14 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryBadge } from '@/components/CategoryBadge';
+import { CourseDetailContent } from '@/components/details/CourseDetailContent';
+import { ItineraryDetailContent } from '@/components/details/ItineraryDetailContent';
+import { RecipeDetailContent } from '@/components/details/RecipeDetailContent';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
 import { tokens } from '@/theme/tokens';
 import { PlaceDetails, ReelItem } from '@/types/reel';
-
-const SCREEN_BY_CATEGORY = {
-  recipe: 'Screen 3: Recipe Detail (ingredients + UAE delivery prices)',
-  course: 'Screen 4: Course / Skills Detail (courses + links)',
-  place: 'Screen 5: Place / Restaurant / Hotel Detail',
-  itinerary: 'Screen 6: Itinerary Detail (day-by-day stops + map)',
-} as const;
 
 function formatCompact(n: number | null | undefined): string {
   if (n == null) return '';
@@ -40,7 +36,21 @@ function PlaceDetailContent({
 }) {
   const gp = reel.orianeData?.googlePlace;
   const extracted = reel.orianeData?.extracted;
-  const thumb = reel.orianeData?.thumbnailMediaUrl;
+  const thumb = gp?.photos?.[0] ?? reel.orianeData?.thumbnailMediaUrl;
+  const galleryPhotos = Array.from(
+    new Set(
+      [
+        ...(gp?.photos ?? []),
+        ...(reel.orianeData?.thumbnailMediaUrl
+          ? [reel.orianeData.thumbnailMediaUrl]
+          : []),
+      ].filter(Boolean),
+    ),
+  );
+  const amenities = gp?.amenities ?? [];
+  const primaryBookingUrl =
+    details.bookingLinks?.[0]?.url ||
+    (gp?.reservable ? gp.websiteUrl || gp.googleMapsUrl : null);
   const hasKnownLocation = Boolean(
     gp?.googleMapsUrl ||
       (details.latitude != null && details.longitude != null) ||
@@ -147,6 +157,21 @@ function PlaceDetailContent({
               <Text style={styles.primaryBtnText}>Google Maps</Text>
             </Pressable>
           ) : null}
+          {primaryBookingUrl ? (
+            <Pressable
+              style={styles.bookBtn}
+              onPress={() => Linking.openURL(primaryBookingUrl)}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={15}
+                color={tokens.colors.surface}
+              />
+              <Text style={styles.primaryBtnText}>
+                {details.placeKind === 'hotel' ? 'Book Stay' : 'Reserve'}
+              </Text>
+            </Pressable>
+          ) : null}
           {gp?.phoneNumber ? (
             <Pressable
               style={styles.secondaryBtn}
@@ -173,19 +198,69 @@ function PlaceDetailContent({
               <Text style={styles.secondaryBtnText}>Website</Text>
             </Pressable>
           ) : null}
-          <Pressable
-            style={styles.secondaryBtn}
-            onPress={() => Linking.openURL(reel.sourceUrl)}
-          >
-            <Ionicons
-              name="play-circle-outline"
-              size={15}
-              color={tokens.colors.textPrimary}
-            />
-            <Text style={styles.secondaryBtnText}>Reel</Text>
-          </Pressable>
+          {!reel.isDemoSeed ? (
+            <Pressable
+              style={styles.secondaryBtn}
+              onPress={() => Linking.openURL(reel.sourceUrl)}
+            >
+              <Ionicons
+                name="play-circle-outline"
+                size={15}
+                color={tokens.colors.textPrimary}
+              />
+              <Text style={styles.secondaryBtnText}>Reel</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
+
+      {galleryPhotos.length > 0 ? (
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Photos</Text>
+            <Text style={styles.meta}>
+              {galleryPhotos.length} · Swipe to browse
+            </Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.photoStrip}
+          >
+            {galleryPhotos.map((uri, idx) => (
+              <Image
+                key={`${idx}-${uri}`}
+                source={{ uri }}
+                style={styles.galleryPhoto}
+                resizeMode="cover"
+              />
+            ))}
+          </ScrollView>
+          {gp?.photoAttributions && gp.photoAttributions.length > 0 ? (
+            <Text style={styles.meta} numberOfLines={2}>
+              Photos via Google · {gp.photoAttributions.slice(0, 4).join(', ')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {amenities.length > 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Amenities & Highlights</Text>
+          <View style={styles.amenityRow}>
+            {amenities.map((item) => (
+              <View key={item} style={styles.amenityChip}>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={13}
+                  color={tokens.colors.success}
+                />
+                <Text style={styles.amenityChipText}>{item}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {extracted && extracted.promos.length > 0 ? (
         <View style={styles.card}>
@@ -222,18 +297,36 @@ function PlaceDetailContent({
 
       {details.bookingLinks && details.bookingLinks.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Booking Prices & Availability</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Booking Prices & Availability</Text>
+            <Text style={styles.meta}>Tap to book</Text>
+          </View>
           {details.bookingLinks.map((b) => (
             <Pressable
               key={b.provider}
-              style={styles.bookingRow}
+              style={({ pressed }) => [
+                styles.bookingRow,
+                pressed && styles.bookingRowPressed,
+              ]}
               onPress={() => Linking.openURL(b.url)}
+              accessibilityRole="button"
+              accessibilityLabel={`Book on ${b.provider}, AED ${b.priceAed} per night, ${b.availabilityNote}`}
             >
               <View style={styles.bookingInfo}>
                 <Text style={styles.listLabel}>{b.provider}</Text>
                 <Text style={styles.meta}>{b.availabilityNote}</Text>
               </View>
-              <Text style={styles.listValue}>AED {b.priceAed}/night</Text>
+              <View style={styles.bookingRight}>
+                <Text style={styles.listValue}>AED {b.priceAed}/night</Text>
+                <View style={styles.bookPill}>
+                  <Text style={styles.bookPillText}>Book</Text>
+                  <Ionicons
+                    name="open-outline"
+                    size={11}
+                    color={tokens.colors.surface}
+                  />
+                </View>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -296,17 +389,12 @@ export default function ReelDetailScreen() {
     >
       {reel.details.kind === 'place' ? (
         <PlaceDetailContent reel={reel} details={reel.details} />
+      ) : reel.details.kind === 'recipe' ? (
+        <RecipeDetailContent reel={reel} details={reel.details} />
+      ) : reel.details.kind === 'course' ? (
+        <CourseDetailContent reel={reel} details={reel.details} />
       ) : (
-        <View style={styles.card}>
-          <CategoryBadge category={reel.category} />
-          <Text style={styles.title}>{reel.title}</Text>
-          <Text style={styles.meta}>
-            {reel.creatorHandle} · {reel.highlightMeta}
-          </Text>
-          <Text style={styles.bodyText}>
-            Next up for this category: {SCREEN_BY_CATEGORY[reel.category]}.
-          </Text>
-        </View>
+        <ItineraryDetailContent reel={reel} details={reel.details} />
       )}
 
       {reel.orianeData ? (
@@ -461,11 +549,78 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     padding: tokens.spacing.sm,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
+    borderColor: tokens.colors.borderStrong,
     borderRadius: tokens.radius.sm,
+    backgroundColor: tokens.colors.background,
+  },
+  bookingRowPressed: {
+    opacity: 0.78,
   },
   bookingInfo: {
     flex: 1,
     gap: 2,
+  },
+  bookingRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  bookBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: tokens.colors.success,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: 9,
+    borderRadius: tokens.radius.sm,
+  },
+  bookPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: tokens.colors.accent,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: tokens.radius.pill,
+  },
+  bookPillText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.surface,
+    fontWeight: '600',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+  },
+  photoStrip: {
+    gap: tokens.spacing.sm,
+    paddingVertical: 2,
+  },
+  galleryPhoto: {
+    width: 196,
+    height: 132,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  amenityRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  amenityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+  },
+  amenityChipText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
   },
 });

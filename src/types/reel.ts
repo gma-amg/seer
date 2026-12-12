@@ -124,6 +124,10 @@ export interface GooglePlaceData {
   googleMapsUrl: string | null;
   primaryType: string | null;
   editorialSummary: string | null;
+  photos?: string[];
+  photoAttributions?: string[];
+  amenities?: string[];
+  reservable?: boolean;
   topReview: {
     author: string;
     rating: number | null;
@@ -167,6 +171,8 @@ export interface ReelItem {
   platform: ReelPlatform;
   creatorHandle: string;
   sourceUrl: string;
+  /** True for pre-seeded wireframe demo items whose sourceUrl is a placeholder. */
+  isDemoSeed?: boolean;
   savedAt: string;
   orianeIndexed: boolean;
   /** Short badge metric displayed on the Vault card (e.g. "AED 58 est.", "4 stops") */
