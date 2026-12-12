@@ -415,7 +415,55 @@ async function classifyAndExtractWithLLM(normalized) {
     if (!raw || typeof raw !== 'string') return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !VALID_CATEGORIES.has(parsed.category)) return null;
-    return parsed;
+    const strArr = (val) =>
+      Array.isArray(val)
+        ? val.filter((x) => typeof x === 'string' && x.trim().length > 0)
+        : [];
+    return {
+      category: parsed.category,
+      title: typeof parsed.title === 'string' ? parsed.title.trim() : undefined,
+      summary:
+        typeof parsed.summary === 'string' ? parsed.summary.trim() : undefined,
+      placeKind:
+        parsed.placeKind === 'restaurant' ||
+        parsed.placeKind === 'hotel' ||
+        parsed.placeKind === 'attraction'
+          ? parsed.placeKind
+          : null,
+      placeQuery:
+        typeof parsed.placeQuery === 'string' && parsed.placeQuery.trim()
+          ? parsed.placeQuery.trim()
+          : null,
+      quote:
+        typeof parsed.quote === 'string' && parsed.quote.trim()
+          ? parsed.quote.trim()
+          : null,
+      theme:
+        typeof parsed.theme === 'string' && parsed.theme.trim()
+          ? parsed.theme.trim()
+          : null,
+      takeaways: strArr(parsed.takeaways),
+      steps: strArr(parsed.steps),
+      commentHighlights: strArr(parsed.commentHighlights),
+      ingredients: Array.isArray(parsed.ingredients)
+        ? parsed.ingredients.filter((i) => i && typeof i.name === 'string')
+        : [],
+      menuItems: Array.isArray(parsed.menuItems)
+        ? parsed.menuItems
+            .filter((m) => m && typeof m.name === 'string')
+            .map((m) => ({
+              name: m.name.trim(),
+              priceLabel:
+                typeof m.priceLabel === 'string' ? m.priceLabel.trim() : '',
+            }))
+        : [],
+      courses: Array.isArray(parsed.courses)
+        ? parsed.courses.filter((c) => c && typeof c.title === 'string')
+        : [],
+      stops: Array.isArray(parsed.stops)
+        ? parsed.stops.filter((s) => s && typeof s.title === 'string')
+        : [],
+    };
   } catch {
     return null;
   }
