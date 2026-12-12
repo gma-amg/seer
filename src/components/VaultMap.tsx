@@ -25,119 +25,12 @@ function formatCompact(n: number | null | undefined): string {
   return String(n);
 }
 
-function escapeJsonForScript(value: unknown): string {
-  return JSON.stringify(value)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
-}
-
-function buildLeafletHtml(pins: MapPin[], selectedId: string | null): string {
-  const safePins = escapeJsonForScript(
-    pins.map((p) => ({
-      id: p.id,
-      title: p.title,
-      kindLabel: p.kindLabel,
-      priceLabel: p.priceLabel,
-      category: p.category,
-      lat: p.latitude,
-      lng: p.longitude,
-    })),
-  );
-  const safeSelected = escapeJsonForScript(selectedId);
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F4F6; }
-    .seer-pin {
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #FFFFFF;
-      font: 700 11px/1 system-ui, -apple-system, sans-serif;
-      transition: transform 0.12s ease;
-    }
-    .seer-pin.place { background: #065F46; }
-    .seer-pin.itinerary { background: #5B21B6; }
-    .seer-pin.selected {
-      transform: scale(1.22);
-      border-color: #111827;
-      z-index: 999;
-    }
-    .leaflet-control-attribution { font-size: 9px !important; }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    const pins = ${safePins};
-    let selectedId = ${safeSelected};
-    const map = L.map('map', { zoomControl: true, attributionControl: true });
-
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap &copy; CARTO'
-    }).addTo(map);
-
-    const markers = {};
-
-    function makeIcon(pin, isSelected) {
-      const letter = pin.category === 'place' ? 'P' : 'I';
-      return L.divIcon({
-        className: '',
-        html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + letter + '</div>',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
-      });
-    }
-
-    function selectPin(id) {
-      selectedId = id;
-      pins.forEach(function(p) {
-        if (markers[p.id]) {
-          markers[p.id].setIcon(makeIcon(p, p.id === selectedId));
-        }
-      });
-      window.parent.postMessage({ type: 'seer-pin-select', pinId: id }, '*');
-    }
-
-    if (pins.length > 0) {
-      const bounds = [];
-      pins.forEach(function(pin) {
-        const m = L.marker([pin.lat, pin.lng], { icon: makeIcon(pin, pin.id === selectedId) }).addTo(map);
-        m.on('click', function() { selectPin(pin.id); });
-        markers[pin.id] = m;
-        bounds.push([pin.lat, pin.lng]);
-      });
-      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
-    } else {
-      map.setView([25.2048, 55.2708], 11);
-    }
-  </script>
-</body>
-</html>`;
-}
-
 export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
   const [selectedPinId, setSelectedPinId] = useState<string | null>(
     pins[0]?.id ?? null,
   );
-  const selectedIdRef = useRef<string | null>(selectedPinId);
-  selectedIdRef.current = selectedPinId;
+  const [mapReady, setMapReady] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     if (pins.length === 0) {
@@ -149,9 +42,31 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
     }
   }, [pins, selectedPinId]);
 
+  const mapPayloadPins = useMemo(
+    () =>
+      pins.map((p) => ({
+        id: p.id,
+        title: p.title,
+        category: p.category,
+        lat: p.latitude,
+        lng: p.longitude,
+      })),
+    [pins],
+  );
+
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (
+        event.data &&
+        typeof event.data === 'object' &&
+        event.data.type === 'seer-map-ready'
+      ) {
+        setMapReady(true);
+        return;
+      }
       if (
         event.data &&
         typeof event.data === 'object' &&
@@ -165,28 +80,33 @@ export function VaultMap({ pins, height = 220, onOpenReel }: VaultMapProps) {
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !mapReady) return;
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage(
+      {
+        type: 'seer-map-pins',
+        pins: mapPayloadPins,
+        selectedId: selectedPinId,
+      },
+      window.location.origin,
+    );
+  }, [mapReady, mapPayloadPins, selectedPinId]);
+
   const selectedPin = useMemo(
     () => pins.find((p) => p.id === selectedPinId) ?? pins[0] ?? null,
     [pins, selectedPinId],
   );
-
-  // Build HTML once per pin list change, preserving the currently selected pin if still present
-  const mapHtml = useMemo(() => {
-    const preservedId =
-      selectedIdRef.current && pins.some((p) => p.id === selectedIdRef.current)
-        ? selectedIdRef.current
-        : (pins[0]?.id ?? null);
-    return buildLeafletHtml(pins, preservedId);
-  }, [pins]);
 
   return (
     <View style={styles.wrapper}>
       <View style={[styles.mapBox, { height }]}>
         {Platform.OS === 'web' ? (
           React.createElement('iframe', {
+            ref: iframeRef,
             title: 'Saved Places Map',
-            srcDoc: mapHtml,
-            sandbox: 'allow-scripts',
+            src: '/api/maps/embed',
             style: {
               width: '100%',
               height: '100%',

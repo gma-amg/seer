@@ -608,6 +608,213 @@ function proxyToMetro(req, res) {
   req.pipe(proxyReq);
 }
 
+function buildMapsEmbedHtml() {
+  const hasGoogleKey = Boolean(GOOGLE_MAPS_API_KEY);
+  const googleScriptTag = hasGoogleKey
+    ? `<script async defer src="https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
+        GOOGLE_MAPS_API_KEY,
+      )}&callback=initSeerGoogleMap" onerror="bootLeafletFallback()"></script>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F4F6; }
+    .seer-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font: 700 11px/1 system-ui, -apple-system, sans-serif;
+      transition: transform 0.12s ease;
+    }
+    .seer-pin.place { background: #065F46; }
+    .seer-pin.itinerary { background: #5B21B6; }
+    .seer-pin.selected { transform: scale(1.22); border-color: #111827; z-index: 999; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    var currentPins = [];
+    var currentSelectedId = null;
+    var mode = 'pending';
+    var gMap = null;
+    var gMarkers = {};
+    var lMap = null;
+    var lMarkers = {};
+    var lastPinSignature = '';
+
+    function makeSvgMarkerUrl(category, isSelected) {
+      var fill = category === 'place' ? '#065F46' : '#5B21B6';
+      var stroke = isSelected ? '#111827' : '#FFFFFF';
+      var letter = category === 'place' ? 'P' : 'I';
+      var size = isSelected ? 34 : 28;
+      var r = isSelected ? 14 : 11;
+      var cx = size / 2;
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
+        '<circle cx="' + cx + '" cy="' + cx + '" r="' + r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5"/>' +
+        '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700">' + letter + '</text>' +
+        '</svg>';
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    function notifyParent(payload) {
+      try {
+        window.parent.postMessage(payload, window.location.origin);
+      } catch (_) {}
+    }
+
+    function selectPin(id) {
+      currentSelectedId = id;
+      renderPins(false);
+      notifyParent({ type: 'seer-pin-select', pinId: id });
+    }
+
+    function renderGooglePins(refit) {
+      if (!gMap || !window.google || !window.google.maps) return;
+      Object.keys(gMarkers).forEach(function(k) { gMarkers[k].setMap(null); });
+      gMarkers = {};
+
+      if (currentPins.length === 0) {
+        if (refit) {
+          gMap.setCenter({ lat: 25.2048, lng: 55.2708 });
+          gMap.setZoom(11);
+        }
+        return;
+      }
+
+      var bounds = new window.google.maps.LatLngBounds();
+      currentPins.forEach(function(pin) {
+        var isSelected = pin.id === currentSelectedId;
+        var size = isSelected ? 34 : 28;
+        var marker = new window.google.maps.Marker({
+          position: { lat: pin.lat, lng: pin.lng },
+          map: gMap,
+          title: pin.title,
+          zIndex: isSelected ? 999 : 1,
+          icon: {
+            url: makeSvgMarkerUrl(pin.category, isSelected),
+            scaledSize: new window.google.maps.Size(size, size),
+            anchor: new window.google.maps.Point(size / 2, size / 2)
+          }
+        });
+        marker.addListener('click', function() { selectPin(pin.id); });
+        gMarkers[pin.id] = marker;
+        bounds.extend({ lat: pin.lat, lng: pin.lng });
+      });
+
+      if (refit) {
+        if (currentPins.length === 1) {
+          gMap.setCenter({ lat: currentPins[0].lat, lng: currentPins[0].lng });
+          gMap.setZoom(14);
+        } else {
+          gMap.fitBounds(bounds, 36);
+        }
+      }
+    }
+
+    function renderLeafletPins(refit) {
+      if (!lMap || !window.L) return;
+      Object.keys(lMarkers).forEach(function(k) { lMap.removeLayer(lMarkers[k]); });
+      lMarkers = {};
+      if (currentPins.length === 0) {
+        if (refit) lMap.setView([25.2048, 55.2708], 11);
+        return;
+      }
+      var bounds = [];
+      currentPins.forEach(function(pin) {
+        var isSelected = pin.id === currentSelectedId;
+        var letter = pin.category === 'place' ? 'P' : 'I';
+        var icon = window.L.divIcon({
+          className: '',
+          html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + letter + '</div>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        var m = window.L.marker([pin.lat, pin.lng], { icon: icon }).addTo(lMap);
+        m.on('click', function() { selectPin(pin.id); });
+        lMarkers[pin.id] = m;
+        bounds.push([pin.lat, pin.lng]);
+      });
+      if (refit) lMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+    }
+
+    function renderPins(refit) {
+      if (mode === 'google') renderGooglePins(refit);
+      else if (mode === 'leaflet') renderLeafletPins(refit);
+    }
+
+    window.initSeerGoogleMap = function() {
+      if (mode === 'leaflet') return;
+      mode = 'google';
+      gMap = new window.google.maps.Map(document.getElementById('map'), {
+        center: { lat: 25.2048, lng: 55.2708 },
+        zoom: 11,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false
+      });
+      notifyParent({ type: 'seer-map-ready', provider: 'google' });
+      renderPins(true);
+    };
+
+    window.bootLeafletFallback = function() {
+      if (mode === 'leaflet') return;
+      mode = 'leaflet';
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(link);
+      var script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.onload = function() {
+        document.getElementById('map').innerHTML = '';
+        lMap = window.L.map('map', { zoomControl: true, attributionControl: true });
+        window.L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd',
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(lMap);
+        notifyParent({ type: 'seer-map-ready', provider: 'leaflet' });
+        renderPins(true);
+      };
+      document.head.appendChild(script);
+    };
+
+    window.gm_authFailure = function() {
+      window.bootLeafletFallback();
+    };
+
+    window.addEventListener('message', function(event) {
+      if (event.origin !== window.location.origin) return;
+      if (!event.data || event.data.type !== 'seer-map-pins') return;
+      var nextPins = Array.isArray(event.data.pins) ? event.data.pins : [];
+      var sig = nextPins.map(function(p) { return p.id + ':' + p.lat + ',' + p.lng; }).join('|');
+      var refit = sig !== lastPinSignature;
+      lastPinSignature = sig;
+      currentPins = nextPins;
+      currentSelectedId = event.data.selectedId || null;
+      renderPins(refit);
+    });
+
+    if (${hasGoogleKey ? 'false' : 'true'}) {
+      window.bootLeafletFallback();
+    }
+  </script>
+  ${googleScriptTag}
+</body>
+</html>`;
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -617,6 +824,16 @@ const server = http.createServer((req, res) => {
       orianeConfigured: Boolean(ORIANE_API_KEY),
       googlePlacesConfigured: Boolean(GOOGLE_MAPS_API_KEY),
     });
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/maps/embed') {
+    const html = buildMapsEmbedHtml();
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(html);
+    return;
   }
 
   if (req.method === 'POST' && urlPath === '/api/places/search') {

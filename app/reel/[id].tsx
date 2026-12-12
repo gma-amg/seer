@@ -11,18 +11,14 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryBadge } from '@/components/CategoryBadge';
+import { CourseDetailContent } from '@/components/details/CourseDetailContent';
+import { ItineraryDetailContent } from '@/components/details/ItineraryDetailContent';
+import { RecipeDetailContent } from '@/components/details/RecipeDetailContent';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
 import { tokens } from '@/theme/tokens';
 import { PlaceDetails, ReelItem } from '@/types/reel';
-
-const SCREEN_BY_CATEGORY = {
-  recipe: 'Screen 3: Recipe Detail (ingredients + UAE delivery prices)',
-  course: 'Screen 4: Course / Skills Detail (courses + links)',
-  place: 'Screen 5: Place / Restaurant / Hotel Detail',
-  itinerary: 'Screen 6: Itinerary Detail (day-by-day stops + map)',
-} as const;
 
 function formatCompact(n: number | null | undefined): string {
   if (n == null) return '';
@@ -296,17 +292,12 @@ export default function ReelDetailScreen() {
     >
       {reel.details.kind === 'place' ? (
         <PlaceDetailContent reel={reel} details={reel.details} />
+      ) : reel.details.kind === 'recipe' ? (
+        <RecipeDetailContent reel={reel} details={reel.details} />
+      ) : reel.details.kind === 'course' ? (
+        <CourseDetailContent reel={reel} details={reel.details} />
       ) : (
-        <View style={styles.card}>
-          <CategoryBadge category={reel.category} />
-          <Text style={styles.title}>{reel.title}</Text>
-          <Text style={styles.meta}>
-            {reel.creatorHandle} · {reel.highlightMeta}
-          </Text>
-          <Text style={styles.bodyText}>
-            Next up for this category: {SCREEN_BY_CATEGORY[reel.category]}.
-          </Text>
-        </View>
+        <ItineraryDetailContent reel={reel} details={reel.details} />
       )}
 
       {reel.orianeData ? (
