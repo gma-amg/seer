@@ -125,6 +125,7 @@ export interface GooglePlaceData {
   primaryType: string | null;
   editorialSummary: string | null;
   photos?: string[];
+  photoAttributions?: string[];
   amenities?: string[];
   reservable?: boolean;
   topReview: {

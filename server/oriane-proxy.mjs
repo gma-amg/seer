@@ -391,13 +391,22 @@ async function lookupGooglePlace(query, coords) {
     const p = json?.places?.[0];
     if (!p) return { place: null, error: null };
     const firstReview = Array.isArray(p.reviews) ? p.reviews[0] : null;
-    const photos = Array.isArray(p.photos)
-      ? p.photos
-          .slice(0, 6)
-          .map((ph) => ph?.name)
-          .filter((n) => typeof n === 'string' && /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(n))
-          .map((n) => `/api/places/photo?name=${encodeURIComponent(n)}`)
-      : [];
+    const rawPhotos = Array.isArray(p.photos) ? p.photos.slice(0, 6) : [];
+    const photos = rawPhotos
+      .map((ph) => ph?.name)
+      .filter((n) => typeof n === 'string' && /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(n))
+      .map((n) => `/api/places/photo?name=${encodeURIComponent(n)}`);
+    const photoAttributions = Array.from(
+      new Set(
+        rawPhotos.flatMap((ph) =>
+          Array.isArray(ph?.authorAttributions)
+            ? ph.authorAttributions
+                .map((a) => a?.displayName)
+                .filter((d) => typeof d === 'string' && d.trim().length > 0)
+            : [],
+        ),
+      ),
+    );
     const amenities = [];
     if (p.dineIn) amenities.push('Dine-in');
     if (p.delivery) amenities.push('Delivery');
@@ -448,6 +457,7 @@ async function lookupGooglePlace(query, coords) {
         primaryType: p.primaryTypeDisplayName?.text ?? null,
         editorialSummary: p.editorialSummary?.text ?? null,
         photos,
+        photoAttributions,
         amenities,
         reservable: Boolean(p.reservable),
         topReview: firstReview?.text?.text

@@ -236,6 +236,11 @@ function PlaceDetailContent({
               />
             ))}
           </ScrollView>
+          {gp?.photoAttributions && gp.photoAttributions.length > 0 ? (
+            <Text style={styles.meta} numberOfLines={2}>
+              Photos via Google · {gp.photoAttributions.slice(0, 4).join(', ')}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
