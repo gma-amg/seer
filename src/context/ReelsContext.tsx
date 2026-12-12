@@ -1,6 +1,12 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
 import { SEED_REELS } from '@/data/seedReels';
-import { MustTryDish, ReelCategory, ReelItem } from '@/types/reel';
+import { MustTryDish, ReelCategory, ReelDetails, ReelItem } from '@/types/reel';
 
 interface ReelsContextValue {
   reels: ReelItem[];
@@ -45,6 +51,7 @@ export function ReelsProvider({ children }: { children: React.ReactNode }) {
   const [reels, setReels] = useState<ReelItem[]>(SEED_REELS);
   const [mustTryDishes, setMustTryDishes] =
     useState<MustTryDish[]>(INITIAL_MUST_TRY);
+  const detailsCacheRef = useRef<Map<string, ReelDetails>>(new Map());
 
   const addReel = useCallback((item: ReelItem) => {
     setReels((prev) => [item, ...prev]);
@@ -60,6 +67,20 @@ export function ReelsProvider({ children }: { children: React.ReactNode }) {
       setReels((prev) =>
         prev.map((item) => {
           if (item.id !== reelId || item.category === nextCategory) return item;
+          detailsCacheRef.current.set(
+            `${item.id}:${item.category}`,
+            item.details,
+          );
+          const restored = detailsCacheRef.current.get(
+            `${item.id}:${nextCategory}`,
+          );
+          if (restored) {
+            return {
+              ...item,
+              category: nextCategory,
+              details: restored,
+            };
+          }
           if (nextCategory === 'inspiration') {
             return {
               ...item,
