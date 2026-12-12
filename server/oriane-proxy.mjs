@@ -30,6 +30,21 @@ const GOOGLE_PLACES_FIELD_MASK = [
   'places.primaryTypeDisplayName',
   'places.editorialSummary',
   'places.reviews',
+  'places.photos',
+  'places.dineIn',
+  'places.delivery',
+  'places.takeout',
+  'places.reservable',
+  'places.outdoorSeating',
+  'places.goodForGroups',
+  'places.servesBreakfast',
+  'places.servesLunch',
+  'places.servesDinner',
+  'places.servesCoffee',
+  'places.servesDessert',
+  'places.servesVegetarianFood',
+  'places.parkingOptions',
+  'places.accessibilityOptions',
 ].join(',');
 
 function sendJson(res, statusCode, payload) {
@@ -376,6 +391,36 @@ async function lookupGooglePlace(query, coords) {
     const p = json?.places?.[0];
     if (!p) return { place: null, error: null };
     const firstReview = Array.isArray(p.reviews) ? p.reviews[0] : null;
+    const photos = Array.isArray(p.photos)
+      ? p.photos
+          .slice(0, 6)
+          .map((ph) => ph?.name)
+          .filter((n) => typeof n === 'string' && /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(n))
+          .map((n) => `/api/places/photo?name=${encodeURIComponent(n)}`)
+      : [];
+    const amenities = [];
+    if (p.dineIn) amenities.push('Dine-in');
+    if (p.delivery) amenities.push('Delivery');
+    if (p.takeout) amenities.push('Takeout');
+    if (p.reservable) amenities.push('Reservations');
+    if (p.outdoorSeating) amenities.push('Outdoor seating');
+    if (p.goodForGroups) amenities.push('Good for groups');
+    if (p.servesBreakfast) amenities.push('Breakfast');
+    if (p.servesCoffee) amenities.push('Coffee');
+    if (p.servesDessert) amenities.push('Dessert');
+    if (p.servesVegetarianFood) amenities.push('Vegetarian options');
+    if (
+      p.parkingOptions &&
+      Object.values(p.parkingOptions).some((v) => v === true)
+    ) {
+      amenities.push('Parking');
+    }
+    if (
+      p.accessibilityOptions &&
+      Object.values(p.accessibilityOptions).some((v) => v === true)
+    ) {
+      amenities.push('Wheelchair accessible');
+    }
     return {
       place: {
         placeId: p.id ?? null,
@@ -402,6 +447,9 @@ async function lookupGooglePlace(query, coords) {
         googleMapsUrl: p.googleMapsUri ?? null,
         primaryType: p.primaryTypeDisplayName?.text ?? null,
         editorialSummary: p.editorialSummary?.text ?? null,
+        photos,
+        amenities,
+        reservable: Boolean(p.reservable),
         topReview: firstReview?.text?.text
           ? {
               author: firstReview.authorAttribution?.displayName ?? 'Google Reviewer',
@@ -623,22 +671,69 @@ function buildMapsEmbedHtml() {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #F3F4F6; }
-    .seer-pin {
+    .seer-marker {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px 2px 2px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 2px solid #065F46;
+      box-shadow: 0 2px 8px rgba(17, 24, 39, 0.22);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      font-family: system-ui, -apple-system, sans-serif;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .seer-marker.itinerary { border-color: #5B21B6; }
+    .seer-marker.selected {
+      transform: scale(1.08);
+      border-color: #111827;
+      background: #111827;
+      box-shadow: 0 4px 12px rgba(17, 24, 39, 0.34);
+    }
+    .seer-marker-avatar {
       width: 24px;
       height: 24px;
       border-radius: 999px;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      overflow: hidden;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
+      background: #065F46;
       color: #FFFFFF;
-      font: 700 11px/1 system-ui, -apple-system, sans-serif;
-      transition: transform 0.12s ease;
     }
-    .seer-pin.place { background: #065F46; }
-    .seer-pin.itinerary { background: #5B21B6; }
-    .seer-pin.selected { transform: scale(1.22); border-color: #111827; z-index: 999; }
+    .seer-marker.itinerary .seer-marker-avatar { background: #5B21B6; }
+    .seer-marker-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .seer-marker-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      max-width: 96px;
+    }
+    .seer-marker-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: #111827;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .seer-marker.selected .seer-marker-title { color: #FFFFFF; }
+    .seer-marker-sub {
+      font-size: 9px;
+      font-weight: 600;
+      color: #4B5563;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .seer-marker.selected .seer-marker-sub { color: #D1D5DB; }
   </style>
 </head>
 <body>
@@ -648,23 +743,73 @@ function buildMapsEmbedHtml() {
     var currentSelectedId = null;
     var mode = 'pending';
     var gMap = null;
-    var gMarkers = {};
+    var gOverlays = [];
     var lMap = null;
     var lMarkers = {};
     var lastPinSignature = '';
 
-    function makeSvgMarkerUrl(category, isSelected) {
-      var fill = category === 'place' ? '#065F46' : '#5B21B6';
-      var stroke = isSelected ? '#111827' : '#FFFFFF';
-      var letter = category === 'place' ? 'P' : 'I';
-      var size = isSelected ? 34 : 28;
-      var r = isSelected ? 14 : 11;
-      var cx = size / 2;
-      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
-        '<circle cx="' + cx + '" cy="' + cx + '" r="' + r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5"/>' +
-        '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700">' + letter + '</text>' +
-        '</svg>';
-      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    function isSafeImageUrl(url) {
+      if (typeof url !== 'string') return false;
+      return url.indexOf('https://') === 0 || url.indexOf('http://') === 0 || url.indexOf('/api/places/photo?') === 0;
+    }
+
+    function iconSvgForPin(pin) {
+      var kind = String(pin.kindLabel || '').toLowerCase();
+      if (kind.indexOf('hotel') !== -1) {
+        return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v11"/><path d="M21 18v-5a2 2 0 0 0-2-2H3"/><path d="M7 11V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>';
+      }
+      if (kind.indexOf('restaurant') !== -1 || kind.indexOf('cafe') !== -1 || kind.indexOf('bakery') !== -1) {
+        return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
+      }
+      if (pin.category === 'itinerary') {
+        return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>';
+      }
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+    }
+
+    function buildPinElement(pin, isSelected) {
+      var el = document.createElement('div');
+      el.className = 'seer-marker ' + (pin.category === 'itinerary' ? 'itinerary' : 'place') + (isSelected ? ' selected' : '');
+
+      var avatar = document.createElement('div');
+      avatar.className = 'seer-marker-avatar';
+      if (isSafeImageUrl(pin.thumbnailUrl)) {
+        var img = document.createElement('img');
+        img.src = pin.thumbnailUrl;
+        img.alt = '';
+        img.onerror = function() {
+          avatar.innerHTML = iconSvgForPin(pin);
+        };
+        avatar.appendChild(img);
+      } else {
+        avatar.innerHTML = iconSvgForPin(pin);
+      }
+      el.appendChild(avatar);
+
+      var textWrap = document.createElement('div');
+      textWrap.className = 'seer-marker-text';
+      var titleEl = document.createElement('div');
+      titleEl.className = 'seer-marker-title';
+      titleEl.textContent = pin.title || 'Place';
+      textWrap.appendChild(titleEl);
+
+      var subEl = document.createElement('div');
+      subEl.className = 'seer-marker-sub';
+      if (typeof pin.rating === 'number') {
+        subEl.textContent = '★ ' + pin.rating.toFixed(1);
+      } else if (pin.priceLabel) {
+        subEl.textContent = pin.priceLabel;
+      } else {
+        subEl.textContent = pin.kindLabel || '';
+      }
+      textWrap.appendChild(subEl);
+      el.appendChild(textWrap);
+
+      el.addEventListener('click', function(ev) {
+        ev.stopPropagation();
+        selectPin(pin.id);
+      });
+      return el;
     }
 
     function notifyParent(payload) {
@@ -679,10 +824,49 @@ function buildMapsEmbedHtml() {
       notifyParent({ type: 'seer-pin-select', pinId: id });
     }
 
+    function clearGoogleOverlays() {
+      gOverlays.forEach(function(ov) { ov.setMap(null); });
+      gOverlays = [];
+    }
+
+    function createGooglePinOverlay(pin, isSelected) {
+      var overlay = new window.google.maps.OverlayView();
+      overlay.div = null;
+      overlay.onAdd = function() {
+        var div = document.createElement('div');
+        div.style.position = 'absolute';
+        div.style.transform = 'translate(-50%, -50%)';
+        div.style.zIndex = isSelected ? '999' : '1';
+        div.appendChild(buildPinElement(pin, isSelected));
+        this.div = div;
+        var panes = this.getPanes();
+        if (panes && panes.overlayMouseTarget) {
+          panes.overlayMouseTarget.appendChild(div);
+        }
+      };
+      overlay.draw = function() {
+        if (!this.div) return;
+        var projection = this.getProjection();
+        if (!projection) return;
+        var pos = projection.fromLatLngToDivPixel(new window.google.maps.LatLng(pin.lat, pin.lng));
+        if (pos) {
+          this.div.style.left = pos.x + 'px';
+          this.div.style.top = pos.y + 'px';
+        }
+      };
+      overlay.onRemove = function() {
+        if (this.div && this.div.parentNode) {
+          this.div.parentNode.removeChild(this.div);
+        }
+        this.div = null;
+      };
+      overlay.setMap(gMap);
+      return overlay;
+    }
+
     function renderGooglePins(refit) {
       if (!gMap || !window.google || !window.google.maps) return;
-      Object.keys(gMarkers).forEach(function(k) { gMarkers[k].setMap(null); });
-      gMarkers = {};
+      clearGoogleOverlays();
 
       if (currentPins.length === 0) {
         if (refit) {
@@ -695,20 +879,7 @@ function buildMapsEmbedHtml() {
       var bounds = new window.google.maps.LatLngBounds();
       currentPins.forEach(function(pin) {
         var isSelected = pin.id === currentSelectedId;
-        var size = isSelected ? 34 : 28;
-        var marker = new window.google.maps.Marker({
-          position: { lat: pin.lat, lng: pin.lng },
-          map: gMap,
-          title: pin.title,
-          zIndex: isSelected ? 999 : 1,
-          icon: {
-            url: makeSvgMarkerUrl(pin.category, isSelected),
-            scaledSize: new window.google.maps.Size(size, size),
-            anchor: new window.google.maps.Point(size / 2, size / 2)
-          }
-        });
-        marker.addListener('click', function() { selectPin(pin.id); });
-        gMarkers[pin.id] = marker;
+        gOverlays.push(createGooglePinOverlay(pin, isSelected));
         bounds.extend({ lat: pin.lat, lng: pin.lng });
       });
 
@@ -717,7 +888,7 @@ function buildMapsEmbedHtml() {
           gMap.setCenter({ lat: currentPins[0].lat, lng: currentPins[0].lng });
           gMap.setZoom(14);
         } else {
-          gMap.fitBounds(bounds, 36);
+          gMap.fitBounds(bounds, 44);
         }
       }
     }
@@ -733,19 +904,19 @@ function buildMapsEmbedHtml() {
       var bounds = [];
       currentPins.forEach(function(pin) {
         var isSelected = pin.id === currentSelectedId;
-        var letter = pin.category === 'place' ? 'P' : 'I';
+        var node = buildPinElement(pin, isSelected);
         var icon = window.L.divIcon({
           className: '',
-          html: '<div class="seer-pin ' + pin.category + (isSelected ? ' selected' : '') + '">' + letter + '</div>',
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
+          html: node.outerHTML,
+          iconSize: [110, 32],
+          iconAnchor: [55, 16]
         });
-        var m = window.L.marker([pin.lat, pin.lng], { icon: icon }).addTo(lMap);
+        var m = window.L.marker([pin.lat, pin.lng], { icon: icon, zIndexOffset: isSelected ? 1000 : 0 }).addTo(lMap);
         m.on('click', function() { selectPin(pin.id); });
         lMarkers[pin.id] = m;
         bounds.push([pin.lat, pin.lng]);
       });
-      if (refit) lMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+      if (refit) lMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
     }
 
     function renderPins(refit) {
@@ -824,6 +995,54 @@ const server = http.createServer((req, res) => {
       orianeConfigured: Boolean(ORIANE_API_KEY),
       googlePlacesConfigured: Boolean(GOOGLE_MAPS_API_KEY),
     });
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/places/photo') {
+    if (!GOOGLE_MAPS_API_KEY) {
+      res.writeHead(503);
+      res.end('Google Places API key not configured');
+      return;
+    }
+    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    const photoName = parsedUrl.searchParams.get('name') || '';
+    if (!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photoName)) {
+      res.writeHead(400);
+      res.end('Invalid photo name');
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    fetch(
+      `https://places.googleapis.com/v1/${photoName}/media?maxWidthPx=800`,
+      {
+        headers: { 'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY },
+        redirect: 'follow',
+        signal: controller.signal,
+      },
+    )
+      .then(async (upstream) => {
+        if (!upstream.ok) {
+          res.writeHead(upstream.status);
+          res.end('Photo unavailable');
+          return;
+        }
+        const contentType =
+          upstream.headers.get('content-type') || 'image/jpeg';
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=3600',
+        });
+        res.end(buf);
+      })
+      .catch(() => {
+        if (!res.headersSent) {
+          res.writeHead(502);
+          res.end('Failed to fetch photo');
+        }
+      })
+      .finally(() => clearTimeout(timer));
+    return;
   }
 
   if (req.method === 'GET' && urlPath === '/api/maps/embed') {

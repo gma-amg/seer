@@ -36,7 +36,21 @@ function PlaceDetailContent({
 }) {
   const gp = reel.orianeData?.googlePlace;
   const extracted = reel.orianeData?.extracted;
-  const thumb = reel.orianeData?.thumbnailMediaUrl;
+  const thumb = gp?.photos?.[0] ?? reel.orianeData?.thumbnailMediaUrl;
+  const galleryPhotos = Array.from(
+    new Set(
+      [
+        ...(gp?.photos ?? []),
+        ...(reel.orianeData?.thumbnailMediaUrl
+          ? [reel.orianeData.thumbnailMediaUrl]
+          : []),
+      ].filter(Boolean),
+    ),
+  );
+  const amenities = gp?.amenities ?? [];
+  const primaryBookingUrl =
+    details.bookingLinks?.[0]?.url ||
+    (gp?.reservable ? gp.websiteUrl || gp.googleMapsUrl : null);
   const hasKnownLocation = Boolean(
     gp?.googleMapsUrl ||
       (details.latitude != null && details.longitude != null) ||
@@ -143,6 +157,21 @@ function PlaceDetailContent({
               <Text style={styles.primaryBtnText}>Google Maps</Text>
             </Pressable>
           ) : null}
+          {primaryBookingUrl ? (
+            <Pressable
+              style={styles.bookBtn}
+              onPress={() => Linking.openURL(primaryBookingUrl)}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={15}
+                color={tokens.colors.surface}
+              />
+              <Text style={styles.primaryBtnText}>
+                {details.placeKind === 'hotel' ? 'Book Stay' : 'Reserve'}
+              </Text>
+            </Pressable>
+          ) : null}
           {gp?.phoneNumber ? (
             <Pressable
               style={styles.secondaryBtn}
@@ -185,6 +214,49 @@ function PlaceDetailContent({
         </View>
       </View>
 
+      {galleryPhotos.length > 0 ? (
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Photos</Text>
+            <Text style={styles.meta}>
+              {galleryPhotos.length} · Swipe to browse
+            </Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.photoStrip}
+          >
+            {galleryPhotos.map((uri, idx) => (
+              <Image
+                key={`${idx}-${uri}`}
+                source={{ uri }}
+                style={styles.galleryPhoto}
+                resizeMode="cover"
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {amenities.length > 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Amenities & Highlights</Text>
+          <View style={styles.amenityRow}>
+            {amenities.map((item) => (
+              <View key={item} style={styles.amenityChip}>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={13}
+                  color={tokens.colors.success}
+                />
+                <Text style={styles.amenityChipText}>{item}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       {extracted && extracted.promos.length > 0 ? (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Deals & Coupons</Text>
@@ -220,18 +292,36 @@ function PlaceDetailContent({
 
       {details.bookingLinks && details.bookingLinks.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Booking Prices & Availability</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Booking Prices & Availability</Text>
+            <Text style={styles.meta}>Tap to book</Text>
+          </View>
           {details.bookingLinks.map((b) => (
             <Pressable
               key={b.provider}
-              style={styles.bookingRow}
+              style={({ pressed }) => [
+                styles.bookingRow,
+                pressed && styles.bookingRowPressed,
+              ]}
               onPress={() => Linking.openURL(b.url)}
+              accessibilityRole="button"
+              accessibilityLabel={`Book on ${b.provider}`}
             >
               <View style={styles.bookingInfo}>
                 <Text style={styles.listLabel}>{b.provider}</Text>
                 <Text style={styles.meta}>{b.availabilityNote}</Text>
               </View>
-              <Text style={styles.listValue}>AED {b.priceAed}/night</Text>
+              <View style={styles.bookingRight}>
+                <Text style={styles.listValue}>AED {b.priceAed}/night</Text>
+                <View style={styles.bookPill}>
+                  <Text style={styles.bookPillText}>Book</Text>
+                  <Ionicons
+                    name="open-outline"
+                    size={11}
+                    color={tokens.colors.surface}
+                  />
+                </View>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -454,11 +544,78 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     padding: tokens.spacing.sm,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
+    borderColor: tokens.colors.borderStrong,
     borderRadius: tokens.radius.sm,
+    backgroundColor: tokens.colors.background,
+  },
+  bookingRowPressed: {
+    opacity: 0.78,
   },
   bookingInfo: {
     flex: 1,
     gap: 2,
+  },
+  bookingRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  bookBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: tokens.colors.success,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: 9,
+    borderRadius: tokens.radius.sm,
+  },
+  bookPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: tokens.colors.accent,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: tokens.radius.pill,
+  },
+  bookPillText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.surface,
+    fontWeight: '600',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+  },
+  photoStrip: {
+    gap: tokens.spacing.sm,
+    paddingVertical: 2,
+  },
+  galleryPhoto: {
+    width: 196,
+    height: 132,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.colors.surfaceMuted,
+  },
+  amenityRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  amenityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: tokens.colors.border,
+  },
+  amenityChipText: {
+    ...tokens.typography.micro,
+    color: tokens.colors.textPrimary,
   },
 });

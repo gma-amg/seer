@@ -124,6 +124,9 @@ export interface GooglePlaceData {
   googleMapsUrl: string | null;
   primaryType: string | null;
   editorialSummary: string | null;
+  photos?: string[];
+  amenities?: string[];
+  reservable?: boolean;
   topReview: {
     author: string;
     rating: number | null;
