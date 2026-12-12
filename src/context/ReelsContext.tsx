@@ -22,7 +22,7 @@ interface ReelsContextValue {
 const INITIAL_MUST_TRY: MustTryDish[] = [
   {
     id: 'mt-seed-1',
-    reelId: 'reel-place-orfali',
+    reelId: 'reel-place-restaurant-1',
     placeName: 'Orfali Bros Bistro',
     city: 'Dubai',
     dishName: 'Come With Me Burger',
