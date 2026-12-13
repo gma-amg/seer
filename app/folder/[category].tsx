@@ -58,7 +58,7 @@ export default function CategoryFolderScreen() {
         <StateView
           variant="error"
           title="Folder not found"
-          actionLabel="Back to Vault"
+          actionLabel="Back to Home"
           onAction={() => router.back()}
         />
       </View>
@@ -147,7 +147,9 @@ export default function CategoryFolderScreen() {
                   ? 'Try a different search term.'
                   : 'Add an Instagram or TikTok reel and Seer will sort it into this folder automatically.'
               }
-              actionLabel={query.trim().length > 0 ? 'Clear search' : 'Add Reel'}
+              actionLabel={
+                query.trim().length > 0 ? 'Clear search' : 'Save something'
+              }
               onAction={
                 query.trim().length > 0
                   ? () => setQuery('')
@@ -167,7 +169,7 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.background,
   },
   controls: {
-    backgroundColor: tokens.colors.surface,
+    backgroundColor: tokens.colors.background,
     paddingHorizontal: tokens.spacing.lg,
     paddingVertical: tokens.spacing.md,
     borderBottomWidth: 1,
@@ -182,7 +184,7 @@ const styles = StyleSheet.create({
     borderColor: tokens.colors.border,
     borderRadius: tokens.radius.md,
     paddingHorizontal: tokens.spacing.md,
-    height: 40,
+    height: 48,
   },
   searchInput: {
     flex: 1,

@@ -1,116 +1,82 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { tokens } from '@/theme/tokens';
 import { ReelItem } from '@/types/reel';
 import { CategoryBadge } from './CategoryBadge';
+import { LineArt } from './LineArt';
 
-interface ReelCardProps {
+export function ReelCard({
+  reel,
+  onPress,
+  compact = false,
+}: {
   reel: ReelItem;
   onPress: (reel: ReelItem) => void;
-}
-
-export function ReelCard({ reel, onPress }: ReelCardProps) {
-  const platformLabel = reel.platform === 'instagram' ? 'Instagram' : 'TikTok';
-
+  compact?: boolean;
+}) {
+  const thumbnail = reel.orianeData?.thumbnailMediaUrl;
+  const [imageFailed, setImageFailed] = React.useState(false);
   return (
     <Pressable
       onPress={() => onPress(reel)}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        compact && styles.compact,
+        pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
+      ]}
       accessibilityRole="button"
       accessibilityLabel={`Open ${reel.title}`}
     >
-      <View style={styles.topRow}>
-        <CategoryBadge category={reel.category} />
-        <Text style={styles.sourceText}>
-          {platformLabel} · {reel.creatorHandle}
-        </Text>
-      </View>
-
-      <Text style={styles.title} numberOfLines={2}>
-        {reel.title}
-      </Text>
-
-      <Text style={styles.summary} numberOfLines={2}>
-        {reel.summary}
-      </Text>
-
-      <View style={styles.footer}>
-        <View style={styles.metaRow}>
-          <Text style={styles.highlightMeta}>{reel.highlightMeta}</Text>
-          {reel.orianeIndexed && (
-            <View style={styles.orianePill}>
-              <Text style={styles.orianeText}>Oriane</Text>
-            </View>
-          )}
+      <View
+        style={[
+          styles.well,
+          { backgroundColor: tokens.colors.category[reel.category].bg },
+        ]}
+      >
+        {thumbnail && !imageFailed ? (
+          <Image
+            source={{ uri: thumbnail }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <LineArt category={reel.category} />
+        )}
+        <View style={styles.badge}>
+          <CategoryBadge category={reel.category} />
         </View>
-        <Ionicons
-          name="chevron-forward"
-          size={16}
-          color={tokens.colors.textMuted}
-        />
+      </View>
+      <View style={styles.copy}>
+        <Text style={styles.title} numberOfLines={2}>
+          {reel.title}
+        </Text>
+        {!compact && (
+          <Text style={styles.summary} numberOfLines={2}>
+            {reel.summary}
+          </Text>
+        )}
+        <Text style={styles.caption} numberOfLines={2}>
+          {reel.platform === 'instagram' ? 'Instagram' : 'TikTok'} ·{' '}
+          {reel.highlightMeta}
+        </Text>
       </View>
     </Pressable>
   );
 }
-
 const styles = StyleSheet.create({
   card: {
     backgroundColor: tokens.colors.surface,
     borderWidth: 1,
     borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.md,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.sm,
+    borderRadius: 20,
+    overflow: 'hidden',
   },
-  cardPressed: {
-    backgroundColor: tokens.colors.surfaceMuted,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.sm,
-  },
-  sourceText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    flexShrink: 1,
-  },
-  title: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
-  },
-  summary: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: tokens.spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: tokens.colors.surfaceMuted,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    flexShrink: 1,
-  },
-  highlightMeta: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
-  },
-  orianePill: {
-    backgroundColor: tokens.colors.surfaceMuted,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: tokens.radius.sm,
-  },
-  orianeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textSecondary,
-  },
+  compact: { width: 150 },
+  well: { height: 110, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', bottom: 10, left: 10 },
+  copy: { padding: 12, gap: 5 },
+  title: { ...tokens.typography.cardTitle, color: tokens.colors.textPrimary },
+  summary: { ...tokens.typography.small, color: tokens.colors.textSecondary },
+  caption: { ...tokens.typography.caption, color: tokens.colors.textSecondary },
 });

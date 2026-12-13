@@ -1,12 +1,7 @@
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { tokens } from '@/theme/tokens';
+import { EyeE } from './Brand';
 
 interface StateViewProps {
   variant: 'loading' | 'empty' | 'error';
@@ -25,15 +20,13 @@ export function StateView({
 }: StateViewProps) {
   return (
     <View style={styles.container}>
-      {variant === 'loading' && (
-        <ActivityIndicator size="small" color={tokens.colors.accent} />
-      )}
-      <Text
-        style={[styles.title, variant === 'error' && styles.errorTitle]}
-      >
+      <EyeE size={64} animate={variant === 'loading'} />
+      <Text style={[styles.title, variant === 'error' && styles.errorTitle]}>
         {title}
       </Text>
-      {description ? <Text style={styles.description}>{description}</Text> : null}
+      {description ? (
+        <Text style={styles.description}>{description}</Text>
+      ) : null}
       {actionLabel && onAction ? (
         <Pressable onPress={onAction} style={styles.button}>
           <Text style={styles.buttonText}>{actionLabel}</Text>
@@ -56,7 +49,7 @@ const styles = StyleSheet.create({
     borderColor: tokens.colors.border,
   },
   title: {
-    ...tokens.typography.heading,
+    ...tokens.typography.section,
     color: tokens.colors.textPrimary,
     textAlign: 'center',
   },
@@ -71,9 +64,11 @@ const styles = StyleSheet.create({
   button: {
     marginTop: tokens.spacing.sm,
     paddingHorizontal: tokens.spacing.lg,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
-    backgroundColor: tokens.colors.accent,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.textPrimary,
   },
   buttonText: {
     ...tokens.typography.caption,

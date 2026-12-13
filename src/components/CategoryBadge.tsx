@@ -13,7 +13,7 @@ export function CategoryBadge({ category }: CategoryBadgeProps) {
     <View
       style={[
         styles.badge,
-        { backgroundColor: palette.bg, borderColor: palette.border },
+        { backgroundColor: tokens.colors.surface, borderColor: palette.border },
       ]}
     >
       <Text style={[styles.label, { color: palette.text }]}>
