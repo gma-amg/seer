@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { CircleButton, PressScale, PrimaryButton, TextLink } from '@/components/ui/Buttons';
-import { GlassPanel } from '@/components/ui/GlassPanel';
-import { Glow } from '@/components/ui/Glow';
+import { GroceryBag } from '@/components/flow/GroceryBag';
+import { ingredientArt } from '@/components/flow/art';
 import { SearchField } from '@/components/ui/SearchField';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Tag } from '@/components/ui/Tag';
@@ -349,30 +349,33 @@ export function RecipeDetailContent({
 
         {details.ingredients.length > 0 ? (
           <View style={styles.bagWrap}>
-            <Glow color={tokens.colors.tomato} size={90} opacity={0.55} style={{ left: 10, top: 10 }} />
-            <Glow color={tokens.colors.butter} size={80} opacity={0.7} style={{ left: 140, top: 40 }} />
-            <Glow color={tokens.colors.sage} size={70} opacity={0.5} style={{ right: 20, top: 0 }} />
-            <GlassPanel style={styles.bag}>
+            <GroceryBag
+              items={details.ingredients
+                .filter((i) => checkedIngredients[i.name])
+                .map((i) => ingredientArt(i.name))}
+              emptyLabel="tick an item to drop it in"
+            />
+            <View style={styles.bagInfo} accessibilityLiveRegion="polite">
               <Text style={kit.caption}>Your shopping bag</Text>
               <Text style={styles.bagTotal}>
                 {liveStatus === 'live' ? '' : 'est. '}
                 {formatAed(total)}
               </Text>
               <Text style={styles.bagMeta}>
-                {checkedCount}/{details.ingredients.length} in your basket ·{' '}
+                {checkedCount}/{details.ingredients.length} in the bag ·{' '}
                 {formatAed(remainingAed)} left to buy
               </Text>
-              <PrimaryButton
-                label={added || allChecked ? 'Added to your list' : 'Add all to shopping list'}
-                icon={added || allChecked ? 'check' : undefined}
-                onPress={() => {
-                  setAdded(true);
-                  setCheckedIngredients(
-                    Object.fromEntries(details.ingredients.map((i) => [i.name, true])),
-                  );
-                }}
-              />
-            </GlassPanel>
+            </View>
+            <PrimaryButton
+              label={added || allChecked ? 'Added to your list' : 'Add all to shopping list'}
+              icon={added || allChecked ? 'check' : undefined}
+              onPress={() => {
+                setAdded(true);
+                setCheckedIngredients(
+                  Object.fromEntries(details.ingredients.map((i) => [i.name, true])),
+                );
+              }}
+            />
           </View>
         ) : null}
       </View>
@@ -418,9 +421,9 @@ const styles = StyleSheet.create({
   list: { marginTop: 8 },
   priceCol: { alignItems: 'flex-end', gap: 2 },
   storePills: { paddingLeft: 34, paddingBottom: 12 },
-  bagWrap: { marginTop: 20 },
-  bag: { padding: 20, gap: 6 },
-  bagTotal: { ...tokens.typography.displayXL, color: tokens.colors.ink },
-  bagMeta: { ...tokens.typography.helper, color: tokens.colors.muted, marginBottom: 10 },
+  bagWrap: { marginTop: 28, gap: 4 },
+  bagInfo: { alignItems: 'center', marginTop: 10, marginBottom: 14, gap: 2 },
+  bagTotal: { fontFamily: tokens.fonts.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: tokens.colors.ink },
+  bagMeta: { ...tokens.typography.helper, color: tokens.colors.muted },
   stepNumDone: { color: tokens.colors.muted },
 });

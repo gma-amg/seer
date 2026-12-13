@@ -73,7 +73,7 @@ function Sprig({ art }: { art: IngredientArt }) {
 }
 
 /** See-through grocery bag (DESIGN.md 4.5). Each ingredient drops in as it arrives and the bag dips to catch it. */
-export function GroceryBag({ items }: { items: IngredientArt[] }) {
+export function GroceryBag({ items, emptyLabel = 'filling your bag…' }: { items: IngredientArt[]; emptyLabel?: string }) {
   const reduce = useReduceMotion();
   const dip = useRef(new Animated.Value(0)).current;
   const count = items.length;
@@ -107,7 +107,7 @@ export function GroceryBag({ items }: { items: IngredientArt[] }) {
         <Path d="M264 82 Q266 140 262 192" fill="none" stroke="rgba(43,33,29,0.08)" strokeWidth={2} strokeLinecap="round" />
         <Path d="M30 196 Q150 202 270 196" fill="none" stroke="rgba(43,33,29,0.07)" strokeWidth={1.5} />
       </Svg>
-      {count === 0 ? <Text style={styles.empty}>filling your bag…</Text> : null}
+      {count === 0 ? <Text style={styles.empty}>{emptyLabel}</Text> : null}
     </Animated.View>
   );
 }
