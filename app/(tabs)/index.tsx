@@ -123,7 +123,7 @@ export default function HomeScreen() {
           onChangeText={setLink}
           onSubmit={submitLink}
           showStartHere
-          onHelperLinkPress={() => router.push('/add')}
+          onHelperLinkPress={() => openSave()}
           style={styles.saveBar}
         />
 

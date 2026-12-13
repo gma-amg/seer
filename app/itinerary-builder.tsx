@@ -7,6 +7,9 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { useSaveFlow } from '@/context/SaveFlowContext';
 import { Ionicons } from '@expo/vector-icons';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
@@ -76,6 +79,7 @@ const TIME_SLOTS = [
 
 export default function AutoItineraryBuilderScreen() {
   const router = useRouter();
+  const { openSave } = useSaveFlow();
   const { reels, addReel } = useReelsStore();
 
   const savedPlaces = useMemo(
@@ -161,17 +165,17 @@ export default function AutoItineraryBuilderScreen() {
   };
 
   return (
+    <SafeAreaView style={styles.scroll} edges={['top']}>
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={styles.container}
     >
-      <View style={styles.card}>
-        <Text style={styles.title}>Auto-Itinerary Builder</Text>
-        <Text style={styles.subtitle}>
-          Pick 2 or more saved places. Seer orders them by GPS proximity and
-          breakfast/coffee/dinner cues into a ready-to-follow day plan.
-        </Text>
-      </View>
+      <ScreenHeader
+        showBack
+        eyebrow="Auto-itinerary"
+        title="Plan a day"
+        caption="Pick 2 or more saved places. Seer orders them by distance and breakfast, coffee and dinner cues into a day plan."
+      />
 
       {savedPlaces.length < 2 ? (
         <StateView
@@ -179,7 +183,7 @@ export default function AutoItineraryBuilderScreen() {
           title="Save at least 2 places first"
           description="Add restaurant, cafe, or hotel reels to your Vault to auto-build a route."
           actionLabel="Add Reel"
-          onAction={() => router.push('/add')}
+          onAction={() => openSave()}
         />
       ) : (
         <>
@@ -266,13 +270,14 @@ export default function AutoItineraryBuilderScreen() {
         </>
       )}
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.bg,
   },
   container: {
     padding: tokens.spacing.lg,

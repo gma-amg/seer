@@ -88,7 +88,7 @@ export default function TripResult() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ResultHeader status={statusFor(s)} ready={s.done} onBack={() => router.back()} action={{ icon: 'share', label: 'Share trip' }} />
+        <ResultHeader status={statusFor(s)} ready={s.done} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} action={{ icon: 'share', label: 'Share trip' }} />
 
         <View style={styles.titleBox}>
           {t ? (

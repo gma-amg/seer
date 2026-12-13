@@ -11,6 +11,8 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useReelsStore } from '@/context/ReelsContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CircleButton } from '@/components/ui/Buttons';
 import {
   createFallbackReel,
   PipelineStep,
@@ -63,6 +65,7 @@ type AnalyzeState =
 export default function AnalyzeReelScreen() {
   const params = useLocalSearchParams<{ url?: string; platform?: string }>();
   const router = useRouter();
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const { addReel } = useReelsStore();
 
   const rawUrl = typeof params.url === 'string' ? params.url : '';
@@ -149,7 +152,10 @@ export default function AnalyzeReelScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.topBar}>
+        <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} />
+      </View>
       <Stack.Screen
         options={{
           headerTitle:
@@ -174,6 +180,9 @@ export default function AnalyzeReelScreen() {
             <Text style={styles.thinkingUrl} numberOfLines={2}>
               {rawUrl}
             </Text>
+            <Pressable style={styles.secondaryBtn} onPress={goBack} accessibilityRole="button">
+              <Text style={styles.secondaryBtnText}>Cancel</Text>
+            </Pressable>
 
             <View style={styles.stepList}>
               {PIPELINE_STEPS.map((s, idx) => {
@@ -246,9 +255,9 @@ export default function AnalyzeReelScreen() {
               </Pressable>
               <Pressable
                 style={styles.secondaryBtn}
-                onPress={() => router.back()}
+                onPress={goBack}
               >
-                <Text style={styles.secondaryBtnText}>Back to Add Reel</Text>
+                <Text style={styles.secondaryBtnText}>Go back</Text>
               </Pressable>
             </View>
           </View>
@@ -323,14 +332,18 @@ export default function AnalyzeReelScreen() {
           </View>
         ) : null}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.bg,
+  },
+  topBar: {
+    paddingHorizontal: tokens.spacing.lg,
+    paddingTop: tokens.spacing.sm,
   },
   scrollContent: {
     padding: tokens.spacing.lg,

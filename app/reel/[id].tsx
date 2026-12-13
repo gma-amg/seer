@@ -555,10 +555,16 @@ function PlaceMenuSection({
   details: PlaceDetails;
   menuRows: { name: string; price: string }[];
 }) {
-  const { isMustTryDish, toggleMustTryDish } = useReelsStore();
+  const router = useRouter();
+  const { isMustTryDish, toggleMustTryDish, mustTryDishes } = useReelsStore();
+  const hasMustTry = mustTryDishes.length > 0;
   return (
     <View style={styles.section}>
-      <SectionHeader title="What to order" />
+      <SectionHeader
+        title="What to order"
+        actionLabel={hasMustTry ? 'Must-try list' : undefined}
+        onAction={hasMustTry ? () => router.push('/must-try') : undefined}
+      />
       {menuRows.map((row, idx) => {
         const saved = isMustTryDish(reel.id, row.name);
         return (

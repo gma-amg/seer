@@ -71,7 +71,7 @@ export default function RecipeResult() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ResultHeader status={statusFor(s)} ready={s.done} onBack={() => router.back()} action={{ icon: 'heart', label: 'Save to favourites' }} />
+        <ResultHeader status={statusFor(s)} ready={s.done} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} action={{ icon: 'heart', label: 'Save to favourites' }} />
 
         <View style={styles.titleBox}>
           {s.title ? (

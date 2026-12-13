@@ -7,6 +7,8 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { StateView } from '@/components/StateView';
 import { useReelsStore } from '@/context/ReelsContext';
@@ -42,24 +44,24 @@ export default function MustTryDishesScreen() {
   const triedCount = mustTryDishes.filter((d) => d.tried).length;
 
   return (
+    <SafeAreaView style={styles.scroll} edges={['top']}>
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={styles.container}
     >
-      <View style={styles.summaryCard}>
-        <View style={styles.summaryTop}>
-          <Text style={styles.title}>Must-Try Dishes</Text>
+      <ScreenHeader
+        showBack
+        eyebrow="From your places"
+        title="Must-try dishes"
+        caption="Every dish you mark as Must-Try on a place is collected here, grouped by place."
+        right={
           <View style={styles.countPill}>
             <Text style={styles.countText}>
               {triedCount}/{mustTryDishes.length} tried
             </Text>
           </View>
-        </View>
-        <Text style={styles.subtitle}>
-          Every dish you mark as Must-Try from restaurant reels is collected
-          here, grouped by place.
-        </Text>
-      </View>
+        }
+      />
 
       {grouped.length === 0 ? (
         <StateView
@@ -151,13 +153,14 @@ export default function MustTryDishesScreen() {
         ))
       )}
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: tokens.colors.background,
+    backgroundColor: tokens.colors.bg,
   },
   container: {
     padding: tokens.spacing.lg,
