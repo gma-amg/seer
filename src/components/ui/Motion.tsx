@@ -136,9 +136,9 @@ export function useStagger(count: number, stepMs: number, startDelay = 0): numbe
 export const SPRING_EASE = Easing.bezier(0.34, 1.56, 0.64, 1);
 
 /** 0 → 1 when `on` flips true (kit "fill-in" beat: 550ms spring transform, 450ms fade). */
-export function useArrive(on: boolean, duration = 550): Animated.Value {
+export function useArrive(on: boolean, duration = 550, appear = false): Animated.Value {
   const reduce = useReduceMotion();
-  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  const v = useRef(new Animated.Value(on && !appear ? 1 : 0)).current;
   useEffect(() => {
     if (reduce) {
       v.setValue(on ? 1 : 0);

@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import { RisoTile } from '@/components/ui/Riso';
 import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import { artForReel } from '@/utils/saveArt';
 import { ReelItem } from '@/types/reel';
 import { platformLabel } from '@/utils/format';
 import { CategoryBadge } from './CategoryBadge';
@@ -26,7 +27,7 @@ export function ReelCard({ reel, onPress }: ReelCardProps) {
       accessibilityLabel={`Open ${reel.title}`}
     >
       <View style={styles.thumb}>
-        <RisoTile art={COLLECTION_META[reel.category].art} width={78} height={90} />
+        <RisoTile art={artForReel(reel)} width={78} height={90} />
       </View>
       <View style={styles.body}>
         <View style={styles.badgeGroup}>

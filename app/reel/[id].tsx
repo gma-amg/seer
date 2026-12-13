@@ -12,8 +12,6 @@ import { GeneralReelDetailContent } from '@/components/details/GeneralReelDetail
 import { StateView } from '@/components/StateView';
 import { CircleButton, PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
 import { EyeE } from '@/components/ui/EyeE';
-import { GlassPanel } from '@/components/ui/GlassPanel';
-import { Glow } from '@/components/ui/Glow';
 import { Icon } from '@/components/ui/Icon';
 import { RisoTile } from '@/components/ui/Riso';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -23,11 +21,11 @@ import { VaultMap } from '@/components/VaultMap';
 import { useReelsStore } from '@/context/ReelsContext';
 import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import { artForReel, courseKind } from '@/utils/saveArt';
 import {
   CourseDetails,
   ItineraryDetails,
   PlaceDetails,
-  RecipeDetails,
   ReelCategory,
   ReelItem,
   RESOURCE_TYPE_LABELS,
@@ -64,7 +62,7 @@ export default function ReelDetailScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: theme.well }]}>
-          <RisoTile art={COLLECTION_META[reel.category].art} width="100%" height="100%" style={StyleSheet.absoluteFill} />
+          <RisoTile art={artForReel(reel)} width="100%" height="100%" style={StyleSheet.absoluteFill} />
           <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} style={styles.heroLeft} />
           <CircleButton
             icon="heart"
@@ -82,7 +80,7 @@ export default function ReelDetailScreen() {
             {reel.details.kind === 'resource' ? (
               <ResourceMediaPill mediaType={reel.details.mediaType} />
             ) : null}
-            <Tag label={COLLECTION_META[reel.category].singular} category={reel.category} />
+            <Tag label={courseKind(reel)?.label ?? COLLECTION_META[reel.category].singular} category={reel.category} />
           </View>
           <Text style={styles.title} accessibilityRole="header">
             {reel.title}
@@ -117,7 +115,7 @@ export default function ReelDetailScreen() {
             <RecipeDetailContent reel={reel} details={reel.details} />
           ) : null}
           {reel.details.kind === 'place' ? <PlaceBody reel={reel} details={reel.details} /> : null}
-          {reel.details.kind === 'course' ? <CourseBody details={reel.details} /> : null}
+          {reel.details.kind === 'course' ? <CourseBody details={reel.details} kind={courseKind(reel)} /> : null}
           {reel.details.kind === 'itinerary' ? <ItineraryBody reel={reel} details={reel.details} /> : null}
           {reel.details.kind === 'resource' ? (
             <ResourceDetailContent reel={reel} details={reel.details} />
@@ -170,9 +168,13 @@ function MetaChips({ reel }: { reel: ReelItem }) {
     if (d.averageSpendAed) chips.push(`~${formatAed(d.averageSpendAed)} pp`);
     if (d.nightlyRateAed) chips.push(`from ${formatAed(d.nightlyRateAed)}/night`);
   } else if (d.kind === 'course') {
-    chips.push(d.topic, `${d.courses.length} courses`);
+    const kind = courseKind(reel);
+    chips.push(d.topic);
+    if (!kind || d.courses.length) chips.push(`${d.courses.length} ${kind ? kind.items.toLowerCase() : 'courses'}`);
   } else if (d.kind === 'resource') {
-    chips.push(RESOURCE_TYPE_LABELS[d.mediaType], d.topic, `${d.resources.length} items`);
+    chips.push(RESOURCE_TYPE_LABELS[d.mediaType]);
+    if (d.topic.toLowerCase() !== RESOURCE_TYPE_LABELS[d.mediaType].toLowerCase()) chips.push(d.topic);
+    if (d.resources.length) chips.push(`${d.resources.length} ${d.resources.length === 1 ? 'item' : 'items'}`);
   } else if (d.kind === 'inspiration') {
     if (d.theme) chips.push(d.theme);
     if (d.tags.length > 0) chips.push(...d.tags.slice(0, 2));
@@ -192,112 +194,6 @@ function MetaChips({ reel }: { reel: ReelItem }) {
         <Tag key={c} label={c} size="md" />
       ))}
     </View>
-  );
-}
-
-function RecipeBody({ details }: { details: RecipeDetails }) {
-  const [servings, setServings] = useState(details.servings);
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
-  const [added, setAdded] = useState(false);
-  const scale = details.servings > 0 ? servings / details.servings : 1;
-  const total = Math.round(details.estimatedTotalAed * scale * 100) / 100;
-
-  return (
-    <>
-      <View style={styles.servingsRow}>
-        <Text style={styles.servingsLabel}>
-          {servings} {servings === 1 ? 'serving' : 'servings'}
-        </Text>
-        <CircleButton
-          icon="minus"
-          accessibilityLabel="Fewer servings"
-          disabled={servings <= 1}
-          onPress={() => setServings((s) => Math.max(1, s - 1))}
-        />
-        <CircleButton
-          icon="plus"
-          accessibilityLabel="More servings"
-          onPress={() => setServings((s) => Math.min(12, s + 1))}
-        />
-      </View>
-
-      {details.ingredients.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Ingredients" />
-          {details.ingredients.map((ing, idx) => {
-            const done = !!checked[idx];
-            const store = ing.deliveryLinks[0];
-            return (
-              <PressScale
-                key={`${ing.name}-${idx}`}
-                onPress={() => setChecked((c) => ({ ...c, [idx]: !c[idx] }))}
-                style={[styles.ingredientRow, idx > 0 && styles.hairlineTop]}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: done }}
-              >
-                <View style={[styles.checkbox, done && styles.checkboxDone]}>
-                  {done ? <Icon name="check" size={12} color={tokens.colors.white} strokeWidth={2} /> : null}
-                </View>
-                <View style={styles.flex}>
-                  <Text style={[styles.ingredientName, done && styles.struck]}>
-                    {ing.name} <Text style={styles.muted}>{ing.quantity}</Text>
-                  </Text>
-                  {store ? (
-                    <Text
-                      style={styles.caption}
-                      onPress={() => Linking.openURL(store.url)}
-                      accessibilityRole="link"
-                    >
-                      est. · {store.app}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={styles.price}>{formatAed(Math.round(ing.estimatedAed * scale * 100) / 100)}</Text>
-              </PressScale>
-            );
-          })}
-
-          <View style={styles.bagWrap}>
-            <Glow color={tokens.colors.tomato} size={90} opacity={0.55} style={{ left: 10, top: 10 }} />
-            <Glow color={tokens.colors.butter} size={80} opacity={0.7} style={{ left: 140, top: 40 }} />
-            <Glow color={tokens.colors.sage} size={70} opacity={0.5} style={{ right: 20, top: 0 }} />
-            <GlassPanel style={styles.bag}>
-              <Text style={styles.caption}>Your shopping bag</Text>
-              <Text style={styles.bagTotal}>est. {formatAed(total)}</Text>
-              <PrimaryButton
-                label={added ? 'Added to your list' : 'Add all to shopping list'}
-                icon={added ? 'check' : undefined}
-                onPress={() => {
-                  setAdded(true);
-                  setChecked(Object.fromEntries(details.ingredients.map((_, i) => [i, true])));
-                }}
-              />
-            </GlassPanel>
-          </View>
-        </View>
-      ) : null}
-
-      {details.ingredients.length === 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Ingredients" />
-          <Text style={styles.emptyNote}>Seer couldn't find an ingredient list in this one yet. Check the original for quantities.</Text>
-        </View>
-      ) : null}
-
-      {details.steps.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Steps" />
-          <View style={styles.steps}>
-            {details.steps.map((step, idx) => (
-              <View key={idx} style={styles.stepRow}>
-                <Text style={styles.stepNum}>{idx + 1}</Text>
-                <Text style={styles.stepText}>{step}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-    </>
   );
 }
 
@@ -493,7 +389,7 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
   );
 }
 
-function CourseBody({ details }: { details: CourseDetails }) {
+function CourseBody({ details, kind }: { details: CourseDetails; kind: ReturnType<typeof courseKind> }) {
   return (
     <>
       {details.keyTakeaways.length ? (
@@ -511,13 +407,13 @@ function CourseBody({ details }: { details: CourseDetails }) {
       ) : null}
       {details.courses.length === 0 ? (
         <View style={styles.section}>
-          <SectionHeader title="Courses" />
-          <Text style={styles.emptyNote}>No course links were found in this one yet. Check the original caption.</Text>
+          <SectionHeader title={kind?.items ?? 'Courses'} />
+          <Text style={styles.emptyNote}>{kind?.empty ?? 'No course links were found in this one yet. Check the original caption.'}</Text>
         </View>
       ) : null}
       {details.courses.length ? (
         <View style={styles.section}>
-          <SectionHeader title="Courses" />
+          <SectionHeader title={kind?.items ?? 'Courses'} />
           {details.courses.map((c, idx) => (
             <PressScale
               key={c.title}
@@ -550,10 +446,16 @@ function PlaceMenuSection({
   details: PlaceDetails;
   menuRows: { name: string; price: string }[];
 }) {
-  const { isMustTryDish, toggleMustTryDish } = useReelsStore();
+  const router = useRouter();
+  const { isMustTryDish, toggleMustTryDish, mustTryDishes } = useReelsStore();
+  const hasMustTry = mustTryDishes.length > 0;
   return (
     <View style={styles.section}>
-      <SectionHeader title="What to order" />
+      <SectionHeader
+        title="What to order"
+        actionLabel={hasMustTry ? 'Must-try list' : undefined}
+        onAction={hasMustTry ? () => router.push('/must-try') : undefined}
+      />
       {menuRows.map((row, idx) => {
         const saved = isMustTryDish(reel.id, row.name);
         return (
@@ -724,24 +626,6 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 24,
   },
-  servingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  servingsLabel: {
-    flex: 1,
-    ...tokens.typography.smallMedium,
-    color: tokens.colors.ink,
-  },
-  ingredientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingVertical: 10,
-  },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -788,18 +672,6 @@ const styles = StyleSheet.create({
   price: {
     ...tokens.typography.smallMedium,
     color: tokens.colors.ink,
-  },
-  bagWrap: {
-    marginTop: 20,
-  },
-  bag: {
-    padding: 20,
-    gap: 6,
-  },
-  bagTotal: {
-    ...tokens.typography.displayXL,
-    color: tokens.colors.ink,
-    marginBottom: 10,
   },
   steps: {
     gap: 16,

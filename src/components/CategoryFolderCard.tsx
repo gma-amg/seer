@@ -8,6 +8,7 @@ import { Glow } from '@/components/ui/Glow';
 import { Tag } from '@/components/ui/Tag';
 import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import { artForReel } from '@/utils/saveArt';
 import { ReelCategory, ReelItem } from '@/types/reel';
 
 interface CategoryFolderCardProps {
@@ -46,7 +47,7 @@ export function CategoryFolderCard({
       <View style={styles.folder}>
         <View style={[styles.tab, { backgroundColor: theme.folderTint }]} />
         <View style={[styles.back, { backgroundColor: theme.folderTint }]} />
-        <PrintCard art={meta.art} num={meta.printNum} rotate={category === 'recipe' ? -7 : -6} style={styles.print} />
+        <PrintCard art={sample ? artForReel(sample) : meta.art} num={meta.printNum} rotate={category === 'recipe' ? -7 : -6} style={styles.print} />
         <CollagePiece category={category} sample={sample} />
         <Glow color={theme.glow[0]} size={72} opacity={0.85} style={{ left: 18, top: 116 }} />
         <Glow color={theme.glow[1]} size={58} opacity={0.7} style={{ right: 12, top: 128 }} />
@@ -102,7 +103,7 @@ function CollagePiece({ category, sample }: { category: ReelCategory; sample?: R
     case 'stamp':
       return (
         <Stamp
-          art="torii"
+          art={sample?.details.kind === 'itinerary' ? artForReel(sample) : 'torii'}
           value={d?.kind === 'itinerary' ? `${d.daysCount} ${d.daysCount === 1 ? 'day' : 'days'}` : '¥120'}
           rotate={8}
           style={styles.piece}

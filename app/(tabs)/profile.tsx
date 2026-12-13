@@ -13,6 +13,11 @@ import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { setOnboarded } from '@/utils/onboarding';
 
+const TOOLS = [
+  { href: '/must-try', title: 'Must-try dishes', art: 'burger' },
+  { href: '/itinerary-builder', title: 'Plan a day from saved places', art: 'suitcase' },
+] as const;
+
 export default function ProfileScreen() {
   const router = useRouter();
   const { reels, categoryCounts } = useReels();
@@ -45,6 +50,23 @@ export default function ProfileScreen() {
               </View>
               <Text style={styles.rowTitle}>{COLLECTION_META[category].title}</Text>
               <Text style={styles.rowCount}>{categoryCounts[category]}</Text>
+              <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
+            </PressScale>
+          ))}
+        </View>
+
+        <View style={styles.list}>
+          {TOOLS.map((tool, idx) => (
+            <PressScale
+              key={tool.href}
+              onPress={() => router.push(tool.href)}
+              style={[styles.row, idx > 0 && styles.rowDivider]}
+              accessibilityRole="button"
+            >
+              <View style={styles.dot}>
+                <RisoTile art={tool.art} width={36} height={36} />
+              </View>
+              <Text style={styles.rowTitle}>{tool.title}</Text>
               <Icon name="chevronRight" size={16} color={tokens.colors.muted} />
             </PressScale>
           ))}

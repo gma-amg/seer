@@ -1,17 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CheckCircle, kit } from '@/components/details/Kit';
 import { StateView } from '@/components/StateView';
+import { PressScale, PrimaryButton } from '@/components/ui/Buttons';
+import { RisoTile } from '@/components/ui/Riso';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
+import { useSaveFlow } from '@/context/SaveFlowContext';
 import { tokens } from '@/theme/tokens';
 import { ItineraryStop, PlaceDetails, ReelItem } from '@/types/reel';
+import { artForReel } from '@/utils/saveArt';
 
 function haversineKm(
   a: { lat: number; lng: number },
@@ -76,6 +78,7 @@ const TIME_SLOTS = [
 
 export default function AutoItineraryBuilderScreen() {
   const router = useRouter();
+  const { openSave } = useSaveFlow();
   const { reels, addReel } = useReelsStore();
 
   const savedPlaces = useMemo(
@@ -161,201 +164,130 @@ export default function AutoItineraryBuilderScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-    >
-      <View style={styles.card}>
-        <Text style={styles.title}>Auto-Itinerary Builder</Text>
-        <Text style={styles.subtitle}>
-          Pick 2 or more saved places. Seer orders them by GPS proximity and
-          breakfast/coffee/dinner cues into a ready-to-follow day plan.
-        </Text>
-      </View>
-
-      {savedPlaces.length < 2 ? (
-        <StateView
-          variant="empty"
-          title="Save at least 2 places first"
-          description="Add restaurant, cafe, or hotel reels to your Vault to auto-build a route."
-          actionLabel="Add Reel"
-          onAction={() => router.push('/add')}
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <ScreenHeader
+          showBack
+          eyebrow="Auto-itinerary"
+          title="Plan a day"
+          caption="Pick 2 or more saved places. Seer orders them by distance, with breakfast and coffee spots first."
         />
-      ) : (
-        <>
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              1. Select Saved Places ({selectedIds.length} selected)
-            </Text>
-            {savedPlaces.map((place) => {
-              const checked = selectedIds.includes(place.id);
-              const gp = place.orianeData?.googlePlace;
-              return (
-                <Pressable
-                  key={place.id}
-                  style={[styles.placeRow, checked && styles.placeRowSelected]}
-                  onPress={() => togglePlace(place.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked }}
-                >
-                  <Ionicons
-                    name={checked ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={
-                      checked ? tokens.colors.accent : tokens.colors.textMuted
-                    }
+
+        {savedPlaces.length < 2 ? (
+          <StateView
+            variant="empty"
+            title="Save 2 places first."
+            description="Save a couple of restaurant, café or hotel reels and Seer will build the route."
+            actionLabel="Save a link"
+            onAction={() => openSave()}
+          />
+        ) : (
+          <>
+            <View style={kit.section}>
+              <View style={styles.headRow}>
+                <SectionHeader title="Pick places" style={styles.headTitle} />
+                <Tag label={`${selectedIds.length} picked`} size="md" />
+              </View>
+              <View style={styles.places}>
+                {savedPlaces.map((place) => {
+                  const checked = selectedIds.includes(place.id);
+                  const gp = place.orianeData?.googlePlace;
+                  return (
+                    <PressScale
+                      key={place.id}
+                      style={[styles.placeRow, checked && styles.placeRowOn]}
+                      onPress={() => togglePlace(place.id)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      accessibilityLabel={place.details.placeName}
+                    >
+                      <RisoTile art={artForReel(place)} width={48} height={48} style={styles.placeArt} />
+                      <View style={kit.flex}>
+                        <Text style={styles.placeName} numberOfLines={1}>
+                          {place.details.placeName}
+                        </Text>
+                        <Text style={kit.caption} numberOfLines={1}>
+                          {[place.details.area, place.details.city].filter(Boolean).join(', ')}
+                          {gp?.rating ? ` · ★ ${gp.rating.toFixed(1)}` : ''}
+                          {gp?.openNow === true ? ' · Open now' : ''}
+                        </Text>
+                      </View>
+                      <CheckCircle done={checked} />
+                    </PressScale>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={kit.section}>
+              <SectionHeader title="Your day" />
+              {orderedPreview.length >= 2 ? (
+                <>
+                  <View style={kit.card}>
+                    {orderedPreview.map((p, idx) => (
+                      <View key={p.id} style={[styles.stopRow, idx > 0 && kit.hairlineTop]}>
+                        <View style={styles.stopRail}>
+                          <View style={styles.stopDot}>
+                            <Text style={styles.stopDotText}>{idx + 1}</Text>
+                          </View>
+                        </View>
+                        <View style={kit.flex}>
+                          <Text style={styles.stopTime}>{TIME_SLOTS[idx] ?? `Stop ${idx + 1}`}</Text>
+                          <Text style={styles.placeName}>{p.details.placeName}</Text>
+                          {p.details.area ? <Text style={kit.caption}>{p.details.area}</Text> : null}
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                  <PrimaryButton
+                    label="Save day plan"
+                    icon="check"
+                    onPress={handleBuildItinerary}
+                    style={styles.cta}
                   />
-                  <View style={styles.placeBody}>
-                    <Text style={styles.placeName}>
-                      {place.details.placeName}
-                    </Text>
-                    <Text style={styles.meta} numberOfLines={1}>
-                      {place.details.city}
-                      {gp?.rating ? ` · ★ ${gp.rating.toFixed(1)}` : ''}
-                      {gp?.openNow === true ? ' · Open now' : ''}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {orderedPreview.length >= 2 ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>
-                2. Optimized Route Preview
-              </Text>
-              {orderedPreview.map((p, idx) => (
-                <View key={p.id} style={styles.previewRow}>
-                  <View style={styles.stepNum}>
-                    <Text style={styles.stepNumText}>{idx + 1}</Text>
-                  </View>
-                  <View style={styles.placeBody}>
-                    <Text style={styles.placeName}>
-                      {TIME_SLOTS[idx] ?? `Stop ${idx + 1}`} ·{' '}
-                      {p.details.placeName}
-                    </Text>
-                    <Text style={styles.meta} numberOfLines={1}>
-                      {p.details.area}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-
-              <Pressable
-                style={styles.primaryBtn}
-                onPress={handleBuildItinerary}
-              >
-                <Ionicons
-                  name="trail-sign-outline"
-                  size={16}
-                  color={tokens.colors.textOnAccent}
-                />
-                <Text style={styles.primaryBtnText}>
-                  Save Itinerary to Vault
-                </Text>
-              </Pressable>
+                </>
+              ) : (
+                <Text style={kit.helper}>Pick at least 2 places to see the route.</Text>
+              )}
             </View>
-          ) : (
-            <View style={styles.card}>
-              <Text style={styles.meta}>
-                Select at least 2 places to preview and build your day plan.
-              </Text>
-            </View>
-          )}
-        </>
-      )}
-    </ScrollView>
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: tokens.colors.background,
-  },
-  container: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-    gap: tokens.spacing.md,
-  },
-  card: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-  },
-  title: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  sectionTitle: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
-  },
+  screen: { flex: 1, backgroundColor: tokens.colors.bg },
+  content: { paddingHorizontal: 20, paddingBottom: 140 },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  headTitle: { marginBottom: 0 },
+  places: { gap: 10 },
   placeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.md,
-    padding: tokens.spacing.md,
-    borderRadius: tokens.radius.md,
+    gap: 12,
+    padding: 10,
+    paddingRight: 14,
+    borderRadius: tokens.radius.card,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    backgroundColor: tokens.colors.background,
+    borderColor: tokens.colors.hairline,
+    backgroundColor: tokens.colors.surface1,
   },
-  placeRowSelected: {
-    borderColor: tokens.colors.accent,
-    backgroundColor: tokens.colors.surface,
-  },
-  placeBody: {
-    flex: 1,
-    gap: 2,
-  },
-  placeName: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textPrimary,
-  },
-  meta: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.md,
-  },
-  stepNum: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: tokens.colors.category.itinerary.bg,
+  placeRowOn: { borderColor: tokens.colors.ink, boxShadow: tokens.shadow.thumb },
+  placeArt: { borderRadius: tokens.radius.thumb, overflow: 'hidden' },
+  placeName: { ...tokens.typography.cardTitle, fontSize: 15, lineHeight: 20, color: tokens.colors.ink },
+  stopRow: { flexDirection: 'row', gap: 14, paddingVertical: 12 },
+  stopRail: { width: 28, alignItems: 'center' },
+  stopDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    backgroundColor: tokens.colors.tomato,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepNumText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.category.itinerary.text,
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.accent,
-    paddingVertical: 12,
-    borderRadius: tokens.radius.md,
-    marginTop: 4,
-  },
-  primaryBtnText: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textOnAccent,
-  },
+  stopDotText: { fontFamily: tokens.fonts.uiBold, fontSize: 13, color: tokens.colors.white },
+  stopTime: { ...tokens.typography.micro, color: tokens.colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  cta: { marginTop: 16 },
 });

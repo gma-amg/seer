@@ -3,9 +3,10 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PressScale } from '@/components/ui/Buttons';
 import { EyeE } from '@/components/ui/EyeE';
 import { Icon } from '@/components/ui/Icon';
-import { RisoTile } from '@/components/ui/Riso';
+import { RisoArt, RisoTile } from '@/components/ui/Riso';
 import { COLLECTION_META, saveTagLabel } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
+import { artForReel } from '@/utils/saveArt';
 import { ReelItem } from '@/types/reel';
 import { saveCaption } from '@/utils/format';
 
@@ -39,7 +40,7 @@ export function SaveCard({ reel, onPress, index = 0, width = 168 }: SaveCardProp
           {thumb && !thumbFailed ? (
             <Image source={{ uri: thumb }} style={styles.photo} resizeMode="cover" onError={() => setThumbFailed(true)} />
           ) : (
-            <RisoTile art={COLLECTION_META[reel.category].art} width={width} height={WELL} />
+            <RisoTile art={artForReel(reel)} width={width} height={WELL} />
           )}
           <NumberPill label={isNew ? 'NEW' : String(index + 1).padStart(2, '0')} />
         </View>
@@ -62,30 +63,41 @@ export function SaveCard({ reel, onPress, index = 0, width = 168 }: SaveCardProp
   );
 }
 
+const PROCESSING_PILL = {
+  reading: { label: 'READING…', bg: tokens.colors.butterTint, ink: tokens.colors.cocoa },
+  ready: { label: 'READY', bg: '#E3F0E1', ink: '#2E6B3A' },
+  needs_input: { label: 'NEEDS YOU', bg: '#FCE4E8', ink: '#A3263A' },
+  failed: { label: 'COULDN’T READ', bg: '#FCE4E8', ink: '#A3263A' },
+} as const;
+
 interface ProcessingCardProps {
   title: string;
   caption: string;
+  status?: keyof typeof PROCESSING_PILL;
+  /** Once Seer knows what the save is, its riso print replaces the reading eye. */
+  art?: RisoArt;
   width?: number;
   onPress?: () => void;
 }
 
 /** Placeholder card while Seer reads a save: paper tile with the reading eye-e. */
-export function ProcessingSaveCard({ title, caption, width = 168, onPress }: ProcessingCardProps) {
+export function ProcessingSaveCard({ title, caption, status = 'reading', art, width = 168, onPress }: ProcessingCardProps) {
+  const pill = PROCESSING_PILL[status];
   return (
     <PressScale
       onPress={onPress}
       style={[styles.card, { width }]}
       accessibilityRole="button"
-      accessibilityLabel={`Seer is reading ${title}`}
+      accessibilityLabel={status === 'reading' ? `Seer is reading ${title}` : `${title}, ${pill.label.toLowerCase()}`}
     >
       <View style={[styles.well, styles.center]}>
-        <RisoTile art="pending" width={width} height={WELL} style={StyleSheet.absoluteFill} />
-        <EyeE size={46} motion="scan" />
+        <RisoTile art={art ?? 'pending'} width={width} height={WELL} style={StyleSheet.absoluteFill} />
+        {art ? null : <EyeE size={58} motion={status === 'reading' ? 'scan' : 'glance'} />}
         <NumberPill label="NEW" />
       </View>
       <View style={styles.body}>
-        <View style={[styles.pill, { backgroundColor: tokens.colors.butterTint }]}>
-          <Text style={[styles.pillText, { color: tokens.colors.cocoa }]}>READING…</Text>
+        <View style={[styles.pill, { backgroundColor: pill.bg }]}>
+          <Text style={[styles.pillText, { color: pill.ink }]}>{pill.label}</Text>
         </View>
         <Text style={styles.title} numberOfLines={2}>
           {title}

@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ReelCard } from '@/components/ReelCard';
+import { useSaveFlow } from '@/context/SaveFlowContext';
 import { StateView } from '@/components/StateView';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SearchField } from '@/components/ui/SearchField';
@@ -14,6 +15,7 @@ import { ReelCategory, ReelItem } from '@/types/reel';
 export default function CategoryFolderScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
   const router = useRouter();
+  const { openSave } = useSaveFlow();
   const { reels, status, errorMessage, retry } = useReels();
   const [query, setQuery] = useState('');
 
@@ -100,7 +102,7 @@ export default function CategoryFolderScreen() {
                   : 'Save a link and Seer will sort it into this collection.'
               }
               actionLabel={searching ? 'Clear search' : 'Save something'}
-              onAction={searching ? () => setQuery('') : () => router.push('/add')}
+              onAction={searching ? () => setQuery('') : () => openSave()}
             />
           )
         }

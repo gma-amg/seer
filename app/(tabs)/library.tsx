@@ -2,6 +2,7 @@ import React from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useSaveFlow } from '@/context/SaveFlowContext';
 import { ReelCard } from '@/components/ReelCard';
 import { StateView } from '@/components/StateView';
 import { Chip } from '@/components/ui/Chip';
@@ -14,6 +15,7 @@ import { ReelItem } from '@/types/reel';
 
 export default function LibraryScreen() {
   const router = useRouter();
+  const { openSave } = useSaveFlow();
   const {
     reels,
     filteredReels,
@@ -76,7 +78,7 @@ export default function LibraryScreen() {
                 : 'Paste a link and Seer will sort it for you.'
             }
             actionLabel={hasFilters ? 'Clear search' : 'Save something'}
-            onAction={hasFilters ? clearFilters : () => router.push('/add')}
+            onAction={hasFilters ? clearFilters : () => openSave()}
           />
         }
       />
