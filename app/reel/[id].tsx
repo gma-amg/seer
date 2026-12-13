@@ -60,7 +60,7 @@ export default function ReelDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: theme.well }]}>
           <RisoTile art={artForReel(reel)} width="100%" height="100%" style={StyleSheet.absoluteFill} />
           <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} style={styles.heroLeft} />
@@ -455,19 +455,12 @@ function PlaceMenuSection({
     [mustTryDishes, reel.id],
   );
   const allRows = useMemo(() => {
-    const seen = new Set<string>();
-    const combined: { name: string; price: string }[] = [];
-    for (const row of menuRows) {
-      const key = row.name.trim().toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        combined.push(row);
-      }
-    }
+    const menuKeys = new Set(menuRows.map((row) => row.name.trim().toLowerCase()));
+    const combined: { name: string; price: string }[] = [...menuRows];
     for (const dish of savedForPlace) {
       const key = dish.dishName.trim().toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
+      if (!menuKeys.has(key)) {
+        menuKeys.add(key);
         combined.push({ name: dish.dishName, price: dish.priceLabel || '' });
       }
     }
@@ -478,12 +471,15 @@ function PlaceMenuSection({
     const trimmed = customDish.trim();
     if (!trimmed) return;
     if (!isMustTryDish(reel.id, trimmed)) {
+      const matchedMenuRow = menuRows.find(
+        (r) => r.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
       toggleMustTryDish({
         reelId: reel.id,
         placeName: details.placeName,
         city: details.city,
-        dishName: trimmed,
-        priceLabel: '',
+        dishName: matchedMenuRow?.name ?? trimmed,
+        priceLabel: matchedMenuRow?.price ?? '',
       });
     }
     setCustomDish('');
