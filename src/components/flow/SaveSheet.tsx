@@ -142,14 +142,14 @@ export function SaveSheet({ initialUrl, onClose, onSave, devKind, setDevKind }: 
           <View style={styles.explain}>
             <EyeE size={34} motion="glance" catchlight />
             <Text style={styles.explainText}>
-              Seer will watch the video, listen to the audio and read the caption, then turn it into something you can use.
+              Watches the video, listens to the audio and reads the caption, then turns it into something you can use.
             </Text>
           </View>
 
           <View style={styles.saveTo}>
             <Text style={styles.saveToLabel}>Save to</Text>
             <View style={styles.collection}>
-              <Text style={styles.collectionText}>Seer will pick a collection</Text>
+              <Text style={styles.collectionText}>Sorted for you</Text>
             </View>
           </View>
 

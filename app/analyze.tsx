@@ -161,8 +161,7 @@ export default function AnalyzeReelScreen() {
             <View style={styles.eyeWrap}>
               <EyeE size={88} motion="scan" />
             </View>
-            <Tag label="READING…" variant="reading" style={styles.centerTag} />
-            <Text style={styles.title}>Seer is reading your link</Text>
+            <Text style={styles.title}>Just a few seconds…</Text>
             <Text style={styles.url} numberOfLines={2}>
               {rawUrl}
             </Text>
@@ -271,7 +270,6 @@ const styles = StyleSheet.create({
   topBar: { paddingHorizontal: 20, paddingTop: 8 },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
   eyeWrap: { alignItems: 'center', marginTop: 12, marginBottom: 16 },
-  centerTag: { alignSelf: 'center' },
   title: { ...tokens.typography.displayL, color: tokens.colors.ink, textAlign: 'center', marginTop: 12 },
   left: { textAlign: 'left' },
   url: { ...tokens.typography.helper, color: tokens.colors.muted, textAlign: 'center', marginTop: 6 },

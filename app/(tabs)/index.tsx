@@ -26,7 +26,7 @@ const USER_NAME = 'Sara';
 function BuildingCard({ job, onPress }: { job: SaveJob; onPress: () => void }) {
   const reel = readyReel(job);
   const outcome = job.done?.outcome.type;
-  const title = reel?.title ?? (job.sample ? job.preview.caption : 'Reading your save');
+  const title = reel?.title ?? (job.sample ? job.preview.caption : `New ${job.preview.platform.replace(' reel', '')} save`);
   const status = outcome === 'ready' ? 'ready' : outcome === 'needs_input' ? 'needs_input' : outcome === 'failed' ? 'failed' : 'reading';
   return (
     <ProcessingSaveCard
@@ -123,7 +123,6 @@ export default function HomeScreen() {
           onChangeText={setLink}
           onSubmit={submitLink}
           showStartHere
-          onHelperLinkPress={() => openSave()}
           style={styles.saveBar}
         />
 

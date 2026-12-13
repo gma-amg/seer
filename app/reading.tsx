@@ -239,9 +239,8 @@ export default function ReadingScreen() {
           ) : (
             <>
               <Text style={styles.title} accessibilityRole="header">
-                Reading your save…
+                Just a few seconds…
               </Text>
-              <Text style={styles.sub}>Usually about 10 seconds</Text>
             </>
           )}
         </View>

@@ -57,7 +57,7 @@ export function previewLink(raw: string): LinkPreview | null {
     url: check.url,
     platform: check.platform === 'tiktok' ? 'TikTok' : 'Instagram reel',
     duration: '',
-    caption: 'Seer will read this when you save it',
+    caption: 'Ready to save',
     creator: url.split('/')[0],
     likes: '',
     art: 'plant',

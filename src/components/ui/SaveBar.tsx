@@ -11,7 +11,6 @@ interface SaveBarProps {
   disabled?: boolean;
   showStartHere?: boolean;
   showHelper?: boolean;
-  onHelperLinkPress?: () => void;
   autoFocus?: boolean;
   style?: StyleProp<ViewStyle>;
 }
@@ -24,7 +23,6 @@ export function SaveBar({
   disabled,
   showStartHere,
   showHelper = true,
-  onHelperLinkPress,
   autoFocus,
   style,
 }: SaveBarProps) {
@@ -53,10 +51,7 @@ export function SaveBar({
       </View>
       {showHelper ? (
         <Text style={styles.helper}>
-          Works with TikTok, Instagram, YouTube and websites ·{' '}
-          <Text style={styles.helperLink} onPress={onHelperLinkPress} accessibilityRole="link">
-            upload a screenshot
-          </Text>
+          Works with Instagram reels and TikToks
         </Text>
       ) : null}
     </View>
@@ -97,10 +92,5 @@ const styles = StyleSheet.create({
     color: tokens.colors.muted,
     marginTop: 10,
     marginLeft: 20,
-  },
-  helperLink: {
-    fontFamily: tokens.fonts.uiMedium,
-    color: tokens.colors.cobalt,
-    textDecorationLine: 'underline',
   },
 });
