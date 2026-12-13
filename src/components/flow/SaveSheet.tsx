@@ -32,7 +32,7 @@ interface SaveSheetProps {
 export function SaveSheet({ initialUrl, onClose, onSave, devKind, setDevKind }: SaveSheetProps) {
   const router = useRouter();
   const reduce = useReduceMotion();
-  const [url, setUrl] = useState(initialUrl?.trim() || SAMPLE_LINKS[devKind].url);
+  const [url, setUrl] = useState(initialUrl?.trim() || '');
   const preview = useMemo(() => previewLink(url), [url]);
   const error = useMemo(() => linkError(url), [url]);
   const tag = PLATFORM_TAG[preview?.kind ?? (/tiktok/i.test(url) ? 'trip' : 'recipe')];

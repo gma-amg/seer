@@ -29,6 +29,9 @@ const LOOKS: Record<LookKey, { glow: string; band: string; hit: StickerKey; ink:
   itinerary: { glow: '#9CC7F0', band: '#9CC7F0', hit: 'plane', ink: tokens.colors.cobalt },
   place: { glow: '#CFE3C8', band: '#CFE3C8', hit: 'cup', ink: '#3E7A4E' },
   course: { glow: '#FBD3A5', band: '#FBD3A5', hit: 'book', ink: tokens.colors.cocoa },
+  resource: { glow: '#C9B8F0', band: '#C9B8F0', hit: 'book', ink: tokens.colors.cobalt },
+  inspiration: { glow: '#F6A6B8', band: '#F6A6B8', hit: 'pin', ink: tokens.colors.tomato },
+  other: { glow: '#ECE8E2', band: '#ECE8E2', hit: 'pin', ink: tokens.colors.ink },
 };
 
 /** The scripted demo's cards, copied from the references. */

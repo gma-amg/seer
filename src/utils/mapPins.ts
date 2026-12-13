@@ -16,6 +16,7 @@ export interface MapPin {
   rating?: number | null;
   reviewCount?: number | null;
   openNow?: boolean | null;
+  amenities?: string[];
   promoSummary?: string | null;
   googleMapsUrl?: string | null;
 }
@@ -58,6 +59,7 @@ export function extractMapPins(reels: ReelItem[]): MapPin[] {
         rating: gp?.rating ?? null,
         reviewCount: gp?.userRatingCount ?? null,
         openNow: gp?.openNow ?? null,
+        amenities: gp?.amenities ?? [],
         promoSummary: reel.orianeData?.extracted?.promos?.[0]?.summary ?? null,
         googleMapsUrl: gp?.googleMapsUrl || p.googleMapsUrl,
       });

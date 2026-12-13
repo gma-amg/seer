@@ -189,33 +189,14 @@ export function OrianeDataPreview({ data, creatorHandle }: OrianeDataPreviewProp
       {data.caption ? (
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Caption</Text>
-          <Text style={styles.blockBody} numberOfLines={4}>
-            {data.caption}
-          </Text>
+          <Text style={styles.blockBody}>{data.caption}</Text>
         </View>
       ) : null}
 
       {data.transcript ? (
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Audio transcript</Text>
-          <Text style={styles.blockBody} numberOfLines={4}>
-            {data.transcript}
-          </Text>
-        </View>
-      ) : null}
-
-      {data.onScreenText.length > 0 ? (
-        <View style={styles.block}>
-          <Text style={styles.blockLabel}>On-screen text ({data.onScreenText.length})</Text>
-          <View style={styles.tagsWrap}>
-            {data.onScreenText.slice(0, 6).map((txt, idx) => (
-              <View key={`${idx}-${txt}`} style={styles.tagChip}>
-                <Text style={styles.tagText} numberOfLines={1}>
-                  {txt.replace(/\s+/g, ' ').trim()}
-                </Text>
-              </View>
-            ))}
-          </View>
+          <Text style={styles.blockBody}>{data.transcript}</Text>
         </View>
       ) : null}
 

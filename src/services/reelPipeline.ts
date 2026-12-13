@@ -1,12 +1,14 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import {
+  AIReelInsights,
   ExtractedInsights,
   ExtractedMenuItem,
   ExtractedPromo,
   IngredientItem,
   ItineraryStop,
   GooglePlaceData,
+  OrianeComment,
   OrianeMetadata,
   PlaceKind,
   ReelCategory,
@@ -203,10 +205,28 @@ interface OrianeApiPayload {
   locationCompleteAddress: string | null;
   latitude?: number;
   longitude?: number;
+  popularComments?: OrianeComment[];
+  frames?: string[];
+  aiInsights?: AIReelInsights | null;
   googlePlace?: GooglePlaceData | null;
 }
 
 function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
+  if (
+    data.aiInsights?.category &&
+    [
+      'recipe',
+      'course',
+      'resource',
+      'place',
+      'itinerary',
+      'inspiration',
+      'other',
+    ].includes(data.aiInsights.category)
+  ) {
+    return data.aiInsights.category;
+  }
+
   const corpus = [
     data.title ?? '',
     data.caption ?? '',
@@ -219,11 +239,13 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     .join(' ')
     .toLowerCase();
 
-  const score = {
+  const score: Record<Exclude<ReelCategory, 'other'>, number> = {
     recipe: 0,
     course: 0,
+    resource: 0,
     place: 0,
     itinerary: 0,
+    inspiration: 0,
   };
 
   const recipeWords = [
@@ -255,20 +277,6 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'roadmap',
     'free guide',
     'workshop',
-    'book',
-    'books',
-    'booktok',
-    'bookrecs',
-    'book recs',
-    'reading list',
-    'must read',
-    'novel',
-    'novels',
-    'podcast',
-    'podcasts',
-    'episode',
-    'spotify',
-    'apple podcasts',
   ];
   const itineraryWords = [
     'itinerary',
@@ -302,6 +310,60 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'bakery',
     'rooftop',
   ];
+  const resourceWords = [
+    'book',
+    'books',
+    'booktok',
+    'bookrecs',
+    'book recs',
+    'novel',
+    'spotify',
+    'apple podcasts',
+    'reading list',
+    'must read',
+    'podcast',
+    'podcasts',
+    'episode',
+    'youtube',
+    'youtuber',
+    'substack',
+    'newsletter',
+    'essay',
+    'article',
+    'audiobook',
+    'documentary',
+  ];
+  const inspirationWords = [
+    'motivation',
+    'motivational',
+    'mindset',
+    'discipline',
+    'quote',
+    'quotes',
+    'running',
+    'runner',
+    'marathon',
+    'workout',
+    'gym',
+    'fitness',
+    'hustle',
+    'grind',
+    'consistency',
+    'keep going',
+    'never give up',
+    'self improvement',
+    'selfimprovement',
+    'daily reminder',
+    'affirmation',
+    'gratitude',
+    'inspire',
+    'inspiration',
+    'habits',
+    'morning routine',
+    'growth',
+    'focus',
+    'believe in yourself',
+  ];
 
   const hasWord = (word: string) =>
     new RegExp(
@@ -311,16 +373,19 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
 
   for (const w of recipeWords) if (hasWord(w)) score.recipe += 2;
   for (const w of courseWords) if (hasWord(w)) score.course += 2;
+  for (const w of resourceWords) if (hasWord(w)) score.resource += 2;
   for (const w of itineraryWords) if (hasWord(w)) score.itinerary += 2;
   for (const w of placeWords) if (hasWord(w)) score.place += 2;
+  for (const w of inspirationWords) if (hasWord(w)) score.inspiration += 2;
   if (data.locationName || data.locationCity) score.place += 2;
+  if (data.googlePlace) score.place += 2;
 
   const ranked = (
-    Object.entries(score) as [ReelCategory, number][]
+    Object.entries(score) as [Exclude<ReelCategory, 'other'>, number][]
   ).sort((a, b) => b[1] - a[1]);
 
   if (ranked[0][1] > 0) return ranked[0][0];
-  return 'place';
+  return 'other';
 }
 
 function buildTitleFromOriane(data: OrianeApiPayload): string {
@@ -561,7 +626,15 @@ function buildReelFromOriane(
     locationName: data.locationName,
     locationCity: data.locationCity,
     locationCompleteAddress: data.locationCompleteAddress,
-    extracted,
+    popularComments: data.popularComments ?? [],
+    frames: data.frames ?? [],
+    extracted:
+      data.aiInsights?.menuItems &&
+      data.aiInsights.menuItems.length > 0 &&
+      extracted.menuItems.length === 0
+        ? { ...extracted, menuItems: data.aiInsights.menuItems }
+        : extracted,
+    aiInsights: data.aiInsights ?? null,
     googlePlace: data.googlePlace
       ? {
           ...data.googlePlace,
@@ -570,92 +643,301 @@ function buildReelFromOriane(
       : null,
   };
 
+  if (category === 'inspiration') {
+    const quoteCandidate =
+      data.aiInsights?.quote ||
+      data.onScreenText.find((t) => t.trim().length > 10) ||
+      (data.transcript && data.transcript.length <= 220
+        ? data.transcript.trim()
+        : null) ||
+      (data.caption || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .find((l) => l.length > 12 && !l.startsWith('#')) ||
+      undefined;
+    const theme =
+      data.aiInsights?.theme ||
+      (data.hashtags[0] ? `#${data.hashtags[0].replace(/^#/, '')}` : 'Mindset & Inspiration');
+    const takeaways =
+      data.aiInsights?.takeaways && data.aiInsights.takeaways.length > 0
+        ? data.aiInsights.takeaways
+        : [summary];
+    return {
+      id,
+      title: data.aiInsights?.title || title,
+      summary: data.aiInsights?.summary || summary,
+      category: 'inspiration',
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: `Inspiration · ${theme}`,
+      orianeData,
+      details: {
+        kind: 'inspiration',
+        quote: quoteCandidate,
+        theme,
+        takeaways,
+        tags: data.hashtags.slice(0, 6),
+      },
+    };
+  }
+
+  if (category === 'other') {
+    const keyPoints =
+      data.aiInsights?.takeaways && data.aiInsights.takeaways.length > 0
+        ? data.aiInsights.takeaways
+        : data.onScreenText.length > 0
+          ? data.onScreenText.slice(0, 4)
+          : [summary];
+    return {
+      id,
+      title: data.aiInsights?.title || title,
+      summary: data.aiInsights?.summary || summary,
+      category: 'other',
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta: 'Oriane Live · General',
+      orianeData,
+      details: {
+        kind: 'other',
+        keyPoints,
+        tags: data.hashtags.slice(0, 6),
+      },
+    };
+  }
+
   if (category === 'recipe') {
     const ingredients = parseIngredients(`${data.caption ?? ''}\n${data.onScreenText.join('\n')}`);
     const named = new Set(ingredients.map((i) => i.name.toLowerCase()));
+    const ai = data.aiInsights;
+    const aiIngredients = (ai?.ingredients ?? []).map((ing) => {
+      const baseAed =
+        typeof ing.estimatedAed === 'number' && ing.estimatedAed > 0
+          ? Math.round(ing.estimatedAed * 10) / 10
+          : 8;
+      return {
+        name: ing.name,
+        quantity: ing.quantity || '1 unit',
+        estimatedAed: baseAed,
+        deliveryLinks: [
+          {
+            app: 'Talabat' as const,
+            estimatedAed: baseAed,
+            url: `https://www.talabat.com/uae/search?q=${encodeURIComponent(ing.name)}`,
+          },
+          {
+            app: 'Noon Minutes' as const,
+            estimatedAed: Math.max(1, Math.round((baseAed - 0.5) * 10) / 10),
+            url: `https://www.noon.com/uae-en/search/?q=${encodeURIComponent(ing.name)}`,
+          },
+          {
+            app: 'Instashop' as const,
+            estimatedAed: Math.round((baseAed + 1) * 10) / 10,
+            url: `https://instashop.com/en-ae/search?q=${encodeURIComponent(ing.name)}`,
+          },
+          {
+            app: 'Careem Quik' as const,
+            estimatedAed: Math.round((baseAed + 0.5) * 10) / 10,
+            url: `https://www.careem.com/en-ae/?q=${encodeURIComponent(ing.name)}`,
+          },
+        ],
+      };
+    });
     const lines = (data.caption || '')
       .split('\n')
       .map((l) => l.trim().replace(/^\d+[.)]\s*/, ''))
       .filter((l) => l.length > 12 && !l.startsWith('#') && !INGREDIENT_LINE.test(l) && !named.has(l.replace(/^[-•*]\s*/, '').toLowerCase()) && !/^ingredients?\b/i.test(l))
       .slice(1, 7);
+    const steps = ai?.steps && ai.steps.length > 0 ? ai.steps : lines.length > 0 ? lines : [summary];
+    const recipeIngredients = aiIngredients.length > 0 ? aiIngredients : ingredients;
+    const estimatedTotalAed = Math.round(recipeIngredients.reduce((acc, i) => acc + i.estimatedAed, 0));
     return {
       id,
-      title,
-      summary,
+      title: ai?.title || title,
+      summary: ai?.summary || summary,
       category,
       platform: data.platform,
       creatorHandle: data.profileHandle,
       sourceUrl: url,
       savedAt,
       orianeIndexed: true,
-      highlightMeta: `Oriane Live · Recipe`,
+      highlightMeta:
+        aiIngredients.length > 0
+          ? `${aiIngredients.length} ingredients · ~AED ${estimatedTotalAed}`
+          : `Oriane Live · Recipe`,
       orianeData,
       details: {
         kind: 'recipe',
         prepMinutes: 20,
         servings: 2,
-        estimatedTotalAed: ingredients.reduce((a, i) => a + i.estimatedAed, 0),
-        ingredients,
-        steps: lines.length > 0 ? lines : [summary],
+        estimatedTotalAed,
+        ingredients: recipeIngredients,
+        steps,
       },
     };
   }
 
   if (category === 'course') {
+    const ai = data.aiInsights;
+    const aiCourses = (ai?.courses ?? []).map((c, idx) => ({
+      id: `ai-course-${Date.now()}-${idx}`,
+      title: c.title,
+      provider: c.provider || 'Online',
+      audience: 'Self-paced learners',
+      duration: c.duration || 'Self-paced',
+      costLabel: c.costLabel || 'Check link',
+      url: `https://www.google.com/search?q=${encodeURIComponent(`${c.title} ${c.provider || ''} course`)}`,
+    }));
+    const takeaways =
+      ai?.takeaways && ai.takeaways.length > 0 ? ai.takeaways : [summary];
     return {
       id,
-      title,
-      summary,
+      title: ai?.title || title,
+      summary: ai?.summary || summary,
       category,
       platform: data.platform,
       creatorHandle: data.profileHandle,
       sourceUrl: url,
       savedAt,
       orianeIndexed: true,
-      highlightMeta: `Oriane Live · Courses`,
+      highlightMeta:
+        aiCourses.length > 0
+          ? `${aiCourses.length} course${aiCourses.length === 1 ? '' : 's'} extracted`
+          : `Oriane Live · Courses`,
       orianeData,
       details: {
         kind: 'course',
-        topic: data.hashtags[0] || 'Skills & Courses',
-        courses: [],
-        keyTakeaways: [summary],
+        topic: ai?.theme || data.hashtags[0] || 'Skills & Courses',
+        courses: aiCourses,
+        keyTakeaways: takeaways,
+      },
+    };
+  }
+
+  if (category === 'resource') {
+    const ai = data.aiInsights;
+    const corpus = `${title} ${summary} ${data.caption || ''} ${data.transcript || ''}`.toLowerCase();
+    const inferredType =
+      ai?.resourceType ||
+      (corpus.includes('substack') || corpus.includes('newsletter')
+        ? 'substack'
+        : corpus.includes('podcast') || corpus.includes('episode')
+          ? 'podcast'
+          : corpus.includes('youtube') || corpus.includes('video')
+            ? 'youtube'
+            : corpus.includes('book') || corpus.includes('read')
+              ? 'book'
+              : 'article');
+    const aiResources = (ai?.resources ?? []).map((r, idx) => {
+      const mType = r.mediaType || inferredType;
+      const fallbackUrl =
+        mType === 'youtube'
+          ? `https://www.youtube.com/results?search_query=${encodeURIComponent(r.title)}`
+          : mType === 'substack'
+            ? `https://substack.com/search/${encodeURIComponent(r.title)}`
+            : mType === 'podcast'
+              ? `https://open.spotify.com/search/${encodeURIComponent(r.title)}`
+              : `https://www.google.com/search?q=${encodeURIComponent(`${r.title} ${r.creator || ''} ${mType}`)}`;
+      return {
+        id: `ai-res-${Date.now()}-${idx}`,
+        title: r.title,
+        creator: r.creator || data.profileHandle,
+        mediaType: mType,
+        note: r.note || undefined,
+        url: r.url || fallbackUrl,
+      };
+    });
+    const takeaways =
+      ai?.takeaways && ai.takeaways.length > 0 ? ai.takeaways : [summary];
+    const typeLabel =
+      inferredType === 'youtube'
+        ? 'YouTube'
+        : inferredType === 'substack'
+          ? 'Substack'
+          : inferredType.charAt(0).toUpperCase() + inferredType.slice(1);
+    return {
+      id,
+      title: ai?.title || title,
+      summary: ai?.summary || summary,
+      category: 'resource',
+      platform: data.platform,
+      creatorHandle: data.profileHandle,
+      sourceUrl: url,
+      savedAt,
+      orianeIndexed: true,
+      highlightMeta:
+        aiResources.length > 0
+          ? `${typeLabel} · ${aiResources.length} saved`
+          : `${typeLabel} · Resource`,
+      orianeData,
+      details: {
+        kind: 'resource',
+        mediaType: inferredType,
+        topic: ai?.theme || data.hashtags[0] || 'Saved Resource',
+        resources: aiResources,
+        keyTakeaways: takeaways,
+        tags: data.hashtags.slice(0, 6),
       },
     };
   }
 
   if (category === 'itinerary') {
+    const ai = data.aiInsights;
     const destination = data.locationCity || data.locationName || 'Travel Plan';
     const parsed = parseItinerary(data.caption ?? '', destination);
+    const aiStops = (ai?.stops ?? []).map((s, idx) => ({
+      id: `stop-${Date.now()}-${idx}`,
+      day: typeof s.day === 'number' && s.day > 0 ? s.day : 1,
+      timeSlot: s.timeSlot || `Stop ${idx + 1}`,
+      title: s.title,
+      area: s.area || destination,
+      note: s.note || '',
+      estimatedAed: 0,
+      latitude: idx === 0 ? data.latitude : undefined,
+      longitude: idx === 0 ? data.longitude : undefined,
+    }));
+    const stops =
+      aiStops.length > 0
+        ? aiStops
+        : parsed.length > 1
+          ? parsed
+          : [
+            {
+              id: `stop-${Date.now()}`,
+              day: 1,
+              timeSlot: 'Stop 1',
+              title: data.locationName || title,
+              area: data.locationCity || 'Extracted from reel',
+              note: summary,
+              estimatedAed: 0,
+              latitude: data.latitude,
+              longitude: data.longitude,
+            },
+          ];
+    const daysCount = Math.max(1, ...stops.map((s) => s.day));
     return {
       id,
-      title,
-      summary,
+      title: ai?.title || title,
+      summary: ai?.summary || summary,
       category,
       platform: data.platform,
       creatorHandle: data.profileHandle,
       sourceUrl: url,
       savedAt,
       orianeIndexed: true,
-      highlightMeta: `Oriane Live · ${destination}`,
+      highlightMeta: `${daysCount}d · ${stops.length} stop${stops.length === 1 ? '' : 's'} · ${destination}`,
       orianeData,
       details: {
         kind: 'itinerary',
         destination,
-        daysCount: Math.max(1, ...parsed.map((p) => p.day)),
+        daysCount,
         estimatedBudgetAed: 0,
-        stops: parsed.length > 1 ? parsed : [
-          {
-            id: `stop-${Date.now()}`,
-            day: 1,
-            timeSlot: 'Stop 1',
-            title: data.locationName || title,
-            area: data.locationCity || 'Extracted from reel',
-            note: summary,
-            estimatedAed: 0,
-            latitude: data.latitude,
-            longitude: data.longitude,
-          },
-        ],
+        stops,
       },
     };
   }
@@ -712,7 +994,7 @@ export type ProcessReelResult =
       message?: string;
     };
 
-function getApiBaseUrl(): string {
+export function getApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   if (configured) {
     return configured.replace(/\/+$/, '');
@@ -855,6 +1137,29 @@ export function createFallbackReel(input: {
     };
   }
 
+  if (input.category === 'resource') {
+    return {
+      id,
+      title: cleanTitle,
+      summary: cleanNotes,
+      category: 'resource',
+      platform: input.platform,
+      creatorHandle: '@saved-link',
+      sourceUrl: input.url,
+      savedAt,
+      orianeIndexed: false,
+      highlightMeta: 'Article · Manual resource',
+      details: {
+        kind: 'resource',
+        mediaType: 'article',
+        topic: cleanTitle,
+        resources: [],
+        keyTakeaways: [cleanNotes],
+        tags: [],
+      },
+    };
+  }
+
   if (input.category === 'itinerary') {
     return {
       id,
@@ -883,6 +1188,48 @@ export function createFallbackReel(input: {
             estimatedAed: 0,
           },
         ],
+      },
+    };
+  }
+
+  if (input.category === 'inspiration') {
+    return {
+      id,
+      title: cleanTitle,
+      summary: cleanNotes,
+      category: 'inspiration',
+      platform: input.platform,
+      creatorHandle: '@saved-link',
+      sourceUrl: input.url,
+      savedAt,
+      orianeIndexed: false,
+      highlightMeta: 'Inspiration · Manual note',
+      details: {
+        kind: 'inspiration',
+        quote: cleanNotes,
+        theme: 'Mindset & Inspiration',
+        takeaways: [cleanNotes],
+        tags: [],
+      },
+    };
+  }
+
+  if (input.category === 'other') {
+    return {
+      id,
+      title: cleanTitle,
+      summary: cleanNotes,
+      category: 'other',
+      platform: input.platform,
+      creatorHandle: '@saved-link',
+      sourceUrl: input.url,
+      savedAt,
+      orianeIndexed: false,
+      highlightMeta: 'General · Manual note',
+      details: {
+        kind: 'other',
+        keyPoints: [cleanNotes],
+        tags: [],
       },
     };
   }

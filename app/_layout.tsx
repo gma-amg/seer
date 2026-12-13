@@ -33,6 +33,9 @@ export default function RootLayout() {
               <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
               <Stack.Screen name="folder/[category]" />
               <Stack.Screen name="reel/[id]" />
+              <Stack.Screen name="analyze" />
+              <Stack.Screen name="must-try" />
+              <Stack.Screen name="itinerary-builder" />
               <Stack.Screen name="reading" options={{ animation: 'fade', gestureEnabled: false }} />
               <Stack.Screen name="result/recipe" options={{ animation: 'fade' }} />
               <Stack.Screen name="result/trip" options={{ animation: 'fade' }} />

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CategoryFolderCard } from '@/components/CategoryFolderCard';
@@ -13,6 +13,7 @@ import { SeerLogo } from '@/components/ui/SeerLogo';
 import { useReels } from '@/hooks/useReels';
 import { readyReel, SaveJob, useSaveFlow } from '@/context/SaveFlowContext';
 import { artForReel } from '@/utils/saveArt';
+import { useReelsStore } from '@/context/ReelsContext';
 import { COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { ReelCategory, ReelItem } from '@/types/reel';
@@ -42,6 +43,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { openSave, job } = useSaveFlow();
   const { reels, categoryCounts, status, errorMessage, retry } = useReels();
+  const { mustTryDishes } = useReelsStore();
   const [link, setLink] = useState('');
 
   const mapPins = useMemo(() => extractMapPins(reels), [reels]);
@@ -69,6 +71,10 @@ export default function HomeScreen() {
   }, [reels]);
 
   const featuredDish = useMemo(() => reels.find((r) => r.details.kind === 'recipe')?.title, [reels]);
+  const pendingMustTryCount = useMemo(
+    () => mustTryDishes.filter((d) => !d.tried).length,
+    [mustTryDishes],
+  );
 
   const openFolder = (category: ReelCategory) => router.push(`/folder/${category}`);
   const openReel = (reel: ReelItem) => router.push(`/reel/${reel.id}`);
@@ -77,6 +83,14 @@ export default function HomeScreen() {
     setLink('');
     openSave(url || undefined);
   };
+
+  const folderRows = useMemo(() => {
+    const rows: ReelCategory[][] = [];
+    for (let i = 0; i < COLLECTION_ORDER.length; i += 2) {
+      rows.push(COLLECTION_ORDER.slice(i, i + 2));
+    }
+    return rows;
+  }, []);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -113,6 +127,25 @@ export default function HomeScreen() {
           style={styles.saveBar}
         />
 
+        <View style={styles.quickRow}>
+          <Pressable
+            onPress={() => router.push('/must-try')}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.quickPillLabel}>
+              Must-Try Dishes{pendingMustTryCount > 0 ? ` · ${pendingMustTryCount}` : ''}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/itinerary-builder')}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.quickPillLabel}>Auto-Itinerary</Text>
+          </Pressable>
+        </View>
+
         {status === 'loading' ? (
           <StateView variant="loading" title="Opening your scrapbook…" />
         ) : status === 'error' ? (
@@ -138,9 +171,9 @@ export default function HomeScreen() {
             <View style={styles.section}>
               <SectionHeader title="Collections" actionLabel="See all" onAction={() => router.push('/library')} />
               <View style={styles.folderGrid}>
-                {[0, 2].map((start) => (
-                  <View key={start} style={styles.folderRow}>
-                    {COLLECTION_ORDER.slice(start, start + 2).map((category) => (
+                {folderRows.map((row, rowIdx) => (
+                  <View key={rowIdx} style={styles.folderRow}>
+                    {row.map((category) => (
                       <CategoryFolderCard
                         key={category}
                         category={category}
@@ -150,6 +183,7 @@ export default function HomeScreen() {
                         onPress={openFolder}
                       />
                     ))}
+                    {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
                   </View>
                 ))}
               </View>
@@ -223,6 +257,28 @@ const styles = StyleSheet.create({
   },
   saveBar: {
     marginTop: 24,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  quickPill: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.surface1,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    alignItems: 'center',
+  },
+  quickPillLabel: {
+    ...tokens.typography.captionMedium,
+    color: tokens.colors.ink,
+  },
+  pressed: {
+    opacity: 0.75,
   },
   section: {
     marginTop: tokens.spacing.section,

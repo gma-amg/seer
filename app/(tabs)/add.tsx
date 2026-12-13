@@ -1,334 +1,158 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { OrianeDataPreview } from '@/components/OrianeDataPreview';
-import { SaveCard } from '@/components/SaveCard';
-import { PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
-import { Chip } from '@/components/ui/Chip';
-import { EyeE } from '@/components/ui/EyeE';
-import { HandNote } from '@/components/ui/HandNote';
-import { Icon } from '@/components/ui/Icon';
-import { RisoArt, RisoTile } from '@/components/ui/Riso';
-import { SaveBar } from '@/components/ui/SaveBar';
-import { Tag } from '@/components/ui/Tag';
-import { useReelsStore } from '@/context/ReelsContext';
+import React, { useMemo, useState } from 'react';
 import {
-  createFallbackReel,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { PrimaryButton } from '@/components/ui/Buttons';
+import {
   detectPlatform,
-  PipelineStep,
-  processReelUrl,
   SAMPLE_DEMO_URLS,
   validateReelUrl,
 } from '@/services/reelPipeline';
-import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
-import { ReelCategory, ReelItem, ReelPlatform } from '@/types/reel';
-import { platformLabel } from '@/utils/format';
 
-type ScreenMode =
-  | { kind: 'paste' }
-  | { kind: 'reading'; step: PipelineStep; url: string }
-  | { kind: 'ready'; reel: ReelItem }
-  | { kind: 'needs_input'; url: string; platform: ReelPlatform }
-  | { kind: 'failed'; url: string; message: string };
-
-function sampleArt(badge: string): RisoArt | 'pending' {
-  if (/place/i.test(badge)) return 'coffee';
-  if (/food/i.test(badge)) return 'pasta';
-  if (/trip/i.test(badge)) return 'torii';
-  if (/ocr/i.test(badge)) return 'plant';
-  return 'pending';
-}
-
-const READING_STEPS: { key: PipelineStep; label: string }[] = [
-  { key: 'oriane', label: 'Watching the video' },
-  { key: 'classify', label: 'Working out what it is' },
-  { key: 'enrich', label: 'Adding prices & map pins' },
-];
-
-function stepIndex(step: PipelineStep): number {
-  if (step === 'oriane') return 0;
-  if (step === 'classify') return 1;
-  if (step === 'enrich') return 2;
-  return 3;
-}
-
-const OPEN_LABEL: Record<ReelCategory, string> = {
-  recipe: 'Open recipe',
-  place: 'Open place',
-  itinerary: 'Open trip',
-  course: 'Open course',
-};
-
-export default function SaveScreen() {
+export default function AddReelScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ url?: string }>();
-  const { addReel } = useReelsStore();
-  const { width: windowWidth } = useWindowDimensions();
-
   const [url, setUrl] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [mode, setMode] = useState<ScreenMode>({ kind: 'paste' });
-  const [suggested, setSuggested] = useState<ReelCategory | null>(null);
 
-  const [fallbackCategory, setFallbackCategory] = useState<ReelCategory>('place');
-  const [fallbackTitle, setFallbackTitle] = useState('');
-  const [fallbackNotes, setFallbackNotes] = useState('');
-
-  const cardWidth = Math.min(windowWidth, tokens.layout.mobileFrameWidth) - tokens.screenMargin * 2 - 40;
   const detectedPlatform = useMemo(() => detectPlatform(url), [url]);
 
-  const handleAnalyze = useCallback(
-    async (candidate: string) => {
-      const check = validateReelUrl(candidate);
-      if (!check.valid) {
-        setValidationError(check.error);
-        return;
-      }
-      setValidationError(null);
-      setMode({ kind: 'reading', step: 'oriane', url: check.url });
-
-      const result = await processReelUrl(check.url, check.platform, (step) => {
-        setMode({ kind: 'reading', step, url: check.url });
-      });
-
-      if (result.ok) {
-        addReel(result.reel);
-        setSuggested(result.reel.category);
-        setMode({ kind: 'ready', reel: result.reel });
-        setUrl('');
-      } else if (result.reason === 'error') {
-        setMode({
-          kind: 'failed',
-          url: result.url,
-          message: result.message ?? 'Seer could not read that link.',
-        });
-      } else {
-        setFallbackTitle('');
-        setFallbackNotes('');
-        setFallbackCategory('place');
-        setMode({ kind: 'needs_input', url: result.url, platform: result.platform });
-      }
-    },
-    [addReel],
-  );
-
-  useEffect(() => {
-    if (typeof params.url === 'string' && params.url.length > 0) {
-      const incoming = params.url;
-      router.setParams({ url: undefined });
-      setUrl(incoming);
-      handleAnalyze(incoming);
+  const handleAnalyze = (overrideUrl?: string) => {
+    const candidate = overrideUrl ?? url;
+    const check = validateReelUrl(candidate);
+    if (!check.valid) {
+      setValidationError(check.error);
+      return;
     }
-  }, [params.url, router, handleAnalyze]);
 
-  const handleSaveFallback = () => {
-    if (mode.kind !== 'needs_input') return;
-    const item = createFallbackReel({
-      url: mode.url,
-      platform: mode.platform,
-      category: fallbackCategory,
-      title: fallbackTitle,
-      notes: fallbackNotes,
-    });
-    addReel(item);
-    setSuggested(item.category);
-    setMode({ kind: 'ready', reel: item });
-    setUrl('');
-  };
-
-  const reset = () => {
-    setMode({ kind: 'paste' });
     setValidationError(null);
+    setUrl('');
+    router.push({
+      pathname: '/analyze',
+      params: { url: check.url, platform: check.platform },
+    });
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.sheet}>
-        <View style={styles.grabber} />
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {mode.kind === 'paste' ? (
-            <View style={styles.block}>
-              <Text style={styles.title} accessibilityRole="header">
-                Save something
-              </Text>
-              <SaveBar
-                value={url}
-                onChangeText={(text) => {
-                  setUrl(text);
-                  if (validationError) setValidationError(null);
-                }}
-                onSubmit={() => handleAnalyze(url)}
-                autoFocus={false}
-              />
-              {detectedPlatform ? (
-                <Tag label={`Looks like ${platformLabel(detectedPlatform)}`} />
-              ) : null}
-              {validationError ? <Text style={styles.error}>{validationError}</Text> : null}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <ScreenHeader
+          eyebrow="Save a reel"
+          title="Drop a link"
+          caption="Paste any Instagram or TikTok reel. Seer analyzes it and turns it into an actionable card."
+        />
 
-              <View style={styles.samples}>
-                <Text style={styles.label}>Or try one of these</Text>
-                {SAMPLE_DEMO_URLS.map((sample) => (
-                  <PressScale
-                    key={sample.url}
-                    onPress={() => {
-                      setUrl(sample.url);
-                      handleAnalyze(sample.url);
-                    }}
-                    style={styles.sampleRow}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Try ${sample.label}`}
-                  >
-                    <View style={styles.sampleArt}>
-                      <RisoTile art={sampleArt(sample.badge)} width={44} height={44} />
-                    </View>
-                    <View style={styles.sampleCopy}>
-                      <Text style={styles.sampleTitle}>{sample.label}</Text>
-                      <Text style={styles.sampleUrl} numberOfLines={1}>
-                        {sample.url}
-                      </Text>
-                    </View>
-                    <Tag label={sample.badge} />
-                  </PressScale>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {mode.kind === 'reading' ? (
-            <View style={[styles.block, styles.centered]}>
-              <View style={styles.linkThumb}>
-                <Icon name="external" size={16} color={tokens.colors.muted} />
-                <Text style={styles.linkText} numberOfLines={1}>
-                  {mode.url.replace(/^https?:\/\/(www\.)?/, '')}
+        <View style={styles.inputCard}>
+          <View style={styles.inputLabelRow}>
+            <Text style={styles.label}>Reel URL</Text>
+            {detectedPlatform ? (
+              <View style={styles.platformBadge}>
+                <Ionicons
+                  name={
+                    detectedPlatform === 'instagram'
+                      ? 'logo-instagram'
+                      : 'logo-tiktok'
+                  }
+                  size={12}
+                  color={tokens.colors.ink}
+                />
+                <Text style={styles.platformBadgeText}>
+                  {detectedPlatform === 'instagram' ? 'Instagram' : 'TikTok'}
                 </Text>
               </View>
-              <EyeE size={72} motion="scan" />
-              <Text style={styles.readingTitle}>Seer is reading your save…</Text>
-              <View style={styles.steps}>
-                {READING_STEPS.map((s, idx) => {
-                  const current = stepIndex(mode.step);
-                  const done = idx < current;
-                  const active = idx === current;
-                  return (
-                    <View key={s.key} style={[styles.stepRow, !done && !active && styles.stepPending]}>
-                      <View style={[styles.stepCheck, done && styles.stepCheckDone]}>
-                        {done ? <Icon name="check" size={13} color={tokens.colors.white} strokeWidth={2} /> : null}
-                      </View>
-                      <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{s.label}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
 
-          {mode.kind === 'ready' ? (
-            <View style={[styles.block, styles.centered]}>
-              <View style={styles.readyHead}>
-                <EyeE size={56} motion="wink" />
-                <HandNote text="got it!" size={30} style={styles.gotIt} />
-              </View>
-              <SaveCard
-                reel={mode.reel}
-                width={cardWidth}
-                onPress={(reel) => router.push(`/reel/${reel.id}`)}
-              />
-              <View style={styles.suggestRow}>
-                <Text style={styles.label}>Saving to</Text>
-                <View style={styles.suggestChips}>
-                  {COLLECTION_ORDER.map((category) => (
-                    <Chip
-                      key={category}
-                      label={COLLECTION_META[category].title}
-                      active={(suggested ?? mode.reel.category) === category}
-                      onPress={() => setSuggested(category)}
-                    />
-                  ))}
-                </View>
-              </View>
-              <View style={styles.actions}>
-                <PrimaryButton
-                  label={OPEN_LABEL[mode.reel.category]}
-                  onPress={() => router.push(`/reel/${mode.reel.id}`)}
-                  style={styles.flex}
+          <View style={styles.inputBar}>
+            <Ionicons
+              name="link-outline"
+              size={18}
+              color={tokens.colors.muted}
+            />
+            <TextInput
+              value={url}
+              onChangeText={(text) => {
+                setUrl(text);
+                if (validationError) setValidationError(null);
+              }}
+              placeholder="https://www.instagram.com/reel/..."
+              placeholderTextColor={tokens.colors.placeholder}
+              style={styles.input}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              returnKeyType="go"
+              onSubmitEditing={() => handleAnalyze()}
+            />
+            {url.length > 0 ? (
+              <Pressable
+                onPress={() => setUrl('')}
+                hitSlop={8}
+                accessibilityLabel="Clear URL"
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={tokens.colors.muted}
                 />
-                <SecondaryButton label="Done" onPress={reset} />
-              </View>
-              {mode.reel.orianeData ? (
-                <View style={styles.fullWidth}>
-                  <OrianeDataPreview data={mode.reel.orianeData} creatorHandle={mode.reel.creatorHandle} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {validationError ? (
+            <Text style={styles.errorText}>{validationError}</Text>
+          ) : null}
+
+          <PrimaryButton
+            label="Analyze & Save Reel"
+            onPress={() => handleAnalyze()}
+          />
+        </View>
+
+        <View style={styles.samplesCard}>
+          <Text style={styles.sectionTitle}>Try a live sample reel</Text>
+          <Text style={styles.helperText}>
+            Tap any sample to jump straight into the live Oriane + Groq AI +
+            Google Places analysis flow.
+          </Text>
+
+          <View style={styles.samplesList}>
+            {SAMPLE_DEMO_URLS.map((sample) => (
+              <Pressable
+                key={sample.url}
+                style={({ pressed }) => [
+                  styles.sampleRow,
+                  pressed && styles.sampleRowPressed,
+                ]}
+                onPress={() => handleAnalyze(sample.url)}
+              >
+                <View style={styles.sampleBody}>
+                  <Text style={styles.sampleLabel}>{sample.label}</Text>
+                  <Text style={styles.sampleUrl} numberOfLines={1}>
+                    {sample.url}
+                  </Text>
                 </View>
-              ) : null}
-            </View>
-          ) : null}
-
-          {mode.kind === 'needs_input' ? (
-            <View style={styles.block}>
-              <EyeE size={56} motion="glance" />
-              <Text style={styles.title}>Help Seer out?</Text>
-              <Text style={styles.body}>
-                This one isn&apos;t readable yet. Pick a collection and add a quick note so it&apos;s still saved.
-              </Text>
-              <Text style={styles.label}>Collection</Text>
-              <View style={styles.suggestChips}>
-                {COLLECTION_ORDER.map((category) => (
-                  <Chip
-                    key={category}
-                    label={COLLECTION_META[category].title}
-                    active={fallbackCategory === category}
-                    onPress={() => setFallbackCategory(category)}
-                  />
-                ))}
-              </View>
-              <Text style={styles.label}>Title</Text>
-              <TextInput
-                value={fallbackTitle}
-                onChangeText={setFallbackTitle}
-                placeholder="e.g. New ramen spot in DIFC"
-                placeholderTextColor={tokens.colors.placeholder}
-                style={styles.field}
-              />
-              <Text style={styles.label}>Note (optional)</Text>
-              <TextInput
-                value={fallbackNotes}
-                onChangeText={setFallbackNotes}
-                placeholder="A dish, a takeaway, a reminder…"
-                placeholderTextColor={tokens.colors.placeholder}
-                style={[styles.field, styles.textArea]}
-                multiline
-              />
-              <View style={styles.actions}>
-                <PrimaryButton label="Add manually" onPress={handleSaveFallback} style={styles.flex} />
-                <SecondaryButton label="Cancel" onPress={reset} />
-              </View>
-            </View>
-          ) : null}
-
-          {mode.kind === 'failed' ? (
-            <View style={[styles.block, styles.centered]}>
-              <EyeE size={64} motion="glance" />
-              <Text style={[styles.title, styles.textCenter]}>Something went sideways.</Text>
-              <Text style={[styles.body, styles.textCenter]}>{mode.message}</Text>
-              <View style={styles.actions}>
-                <PrimaryButton label="Try again" onPress={() => handleAnalyze(mode.url)} style={styles.flex} />
-                <SecondaryButton
-                  label="Add manually"
-                  onPress={() => {
-                    const platform = detectPlatform(mode.url) ?? 'instagram';
-                    setMode({ kind: 'needs_input', url: mode.url, platform });
-                  }}
-                />
-              </View>
-            </View>
-          ) : null}
-        </ScrollView>
-      </View>
+                <View style={styles.sampleBadge}>
+                  <Text style={styles.sampleBadgeText}>{sample.badge}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -336,84 +160,103 @@ export default function SaveScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: tokens.colors.surface2,
+    backgroundColor: tokens.colors.bg,
   },
-  sheet: {
-    flex: 1,
-    marginTop: 18,
-    backgroundColor: tokens.colors.surface1,
-    borderTopLeftRadius: tokens.radius.lg,
-    borderTopRightRadius: tokens.radius.lg,
-    borderTopWidth: 1,
-    borderColor: tokens.colors.hairline,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: tokens.colors.hairline,
-    marginTop: 10,
-  },
-  content: {
+  scrollContent: {
     paddingHorizontal: tokens.screenMargin,
-    paddingTop: 22,
+    paddingTop: 12,
+    gap: 20,
     paddingBottom: tokens.layout.navClearance,
   },
-  block: {
-    gap: 16,
+  inputCard: {
+    backgroundColor: tokens.colors.surface1,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.card,
+    padding: 18,
+    gap: 14,
   },
-  centered: {
+  inputLabelRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  fullWidth: {
-    alignSelf: 'stretch',
-  },
-  title: {
-    ...tokens.typography.section,
-    color: tokens.colors.ink,
-  },
-  textCenter: {
-    textAlign: 'center',
-  },
-  body: {
-    ...tokens.typography.small,
-    color: tokens.colors.muted,
+    justifyContent: 'space-between',
   },
   label: {
     ...tokens.typography.captionMedium,
+    color: tokens.colors.ink,
+  },
+  platformBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.colors.surface2,
+  },
+  platformBadgeText: {
+    ...tokens.typography.tag,
+    color: tokens.colors.ink,
+  },
+  inputBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.md,
+    paddingHorizontal: 14,
+    height: 48,
+    backgroundColor: tokens.colors.bg,
+  },
+  input: {
+    flex: 1,
+    ...tokens.typography.small,
+    color: tokens.colors.ink,
+    paddingVertical: 0,
+  },
+  errorText: {
+    ...tokens.typography.caption,
+    color: tokens.colors.tomato,
+  },
+  samplesCard: {
+    backgroundColor: tokens.colors.surface1,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    borderRadius: tokens.radius.card,
+    padding: 18,
+    gap: 12,
+  },
+  sectionTitle: {
+    ...tokens.typography.title,
+    color: tokens.colors.ink,
+  },
+  helperText: {
+    ...tokens.typography.helper,
     color: tokens.colors.muted,
   },
-  error: {
-    ...tokens.typography.helper,
-    color: tokens.colors.tomato,
-    marginLeft: 20,
-  },
-  samples: {
-    marginTop: 12,
+  samplesList: {
     gap: 10,
   },
   sampleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
+    gap: 10,
     padding: 14,
-    borderRadius: tokens.radius.card,
+    borderRadius: tokens.radius.md,
     borderWidth: 1,
     borderColor: tokens.colors.hairline,
-    backgroundColor: tokens.colors.surface1,
+    backgroundColor: tokens.colors.bg,
   },
-  sampleArt: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
-    overflow: 'hidden',
+  sampleRowPressed: {
+    backgroundColor: tokens.colors.surface2,
   },
-  sampleCopy: {
+  sampleBody: {
     flex: 1,
     gap: 2,
   },
-  sampleTitle: {
+  sampleLabel: {
     ...tokens.typography.cardTitle,
     color: tokens.colors.ink,
   },
@@ -421,95 +264,14 @@ const styles = StyleSheet.create({
     ...tokens.typography.caption,
     color: tokens.colors.muted,
   },
-  linkThumb: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: tokens.radius.md,
+  sampleBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.pill,
     backgroundColor: tokens.colors.surface2,
   },
-  linkText: {
-    flex: 1,
-    ...tokens.typography.caption,
-    color: tokens.colors.muted,
-  },
-  readingTitle: {
-    ...tokens.typography.title,
+  sampleBadgeText: {
+    ...tokens.typography.tag,
     color: tokens.colors.ink,
-  },
-  steps: {
-    alignSelf: 'stretch',
-    gap: 12,
-    paddingHorizontal: 24,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  stepPending: {
-    opacity: 0.4,
-  },
-  stepCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1.4,
-    borderColor: tokens.colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepCheckDone: {
-    backgroundColor: tokens.colors.ink,
-  },
-  stepLabel: {
-    ...tokens.typography.small,
-    color: tokens.colors.muted,
-  },
-  stepLabelActive: {
-    color: tokens.colors.ink,
-  },
-  readyHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  gotIt: {
-    transform: [{ rotate: '-6deg' }],
-  },
-  suggestRow: {
-    alignSelf: 'stretch',
-    gap: 8,
-  },
-  suggestChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  actions: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  flex: {
-    flex: 1,
-  },
-  field: {
-    minHeight: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    borderColor: tokens.colors.hairline,
-    backgroundColor: tokens.colors.surface1,
-    ...tokens.typography.body,
-    color: tokens.colors.ink,
-  },
-  textArea: {
-    minHeight: 88,
-    textAlignVertical: 'top',
   },
 });

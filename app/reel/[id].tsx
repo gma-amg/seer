@@ -3,6 +3,12 @@ import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
+import { RecipeDetailContent } from '@/components/details/RecipeDetailContent';
+import {
+  ResourceDetailContent,
+  ResourceMediaPill,
+} from '@/components/details/ResourceDetailContent';
+import { GeneralReelDetailContent } from '@/components/details/GeneralReelDetailContent';
 import { StateView } from '@/components/StateView';
 import { CircleButton, PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
 import { EyeE } from '@/components/ui/EyeE';
@@ -15,7 +21,7 @@ import { OpenStatus } from '@/components/ui/OpenStatus';
 import { Tag } from '@/components/ui/Tag';
 import { VaultMap } from '@/components/VaultMap';
 import { useReelsStore } from '@/context/ReelsContext';
-import { COLLECTION_META } from '@/theme/categories';
+import { COLLECTION_META, COLLECTION_ORDER } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
 import { artForReel, courseKind } from '@/utils/saveArt';
 import {
@@ -23,7 +29,9 @@ import {
   ItineraryDetails,
   PlaceDetails,
   RecipeDetails,
+  ReelCategory,
   ReelItem,
+  RESOURCE_TYPE_LABELS,
 } from '@/types/reel';
 import { formatAed, formatCompact, platformLabel } from '@/utils/format';
 import { extractMapPins } from '@/utils/mapPins';
@@ -31,7 +39,7 @@ import { extractMapPins } from '@/utils/mapPins';
 export default function ReelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { getReelById } = useReelsStore();
+  const { getReelById, recategorizeReel } = useReelsStore();
   const reel = id ? getReelById(id) : undefined;
   const [loved, setLoved] = useState(false);
 
@@ -71,7 +79,12 @@ export default function ReelDetailScreen() {
         </View>
 
         <View style={styles.body}>
-          <Tag label={courseKind(reel)?.label ?? COLLECTION_META[reel.category].singular} category={reel.category} />
+          <View style={styles.chips}>
+            {reel.details.kind === 'resource' ? (
+              <ResourceMediaPill mediaType={reel.details.mediaType} />
+            ) : null}
+            <Tag label={courseKind(reel)?.label ?? COLLECTION_META[reel.category].singular} category={reel.category} />
+          </View>
           <Text style={styles.title} accessibilityRole="header">
             {reel.title}
           </Text>
@@ -101,10 +114,41 @@ export default function ReelDetailScreen() {
 
           <Text style={styles.summary}>{reel.summary}</Text>
 
-          {reel.details.kind === 'recipe' ? <RecipeBody details={reel.details} /> : null}
+          {reel.details.kind === 'recipe' ? (
+            <RecipeDetailContent reel={reel} details={reel.details} />
+          ) : null}
           {reel.details.kind === 'place' ? <PlaceBody reel={reel} details={reel.details} /> : null}
           {reel.details.kind === 'course' ? <CourseBody details={reel.details} kind={courseKind(reel)} /> : null}
           {reel.details.kind === 'itinerary' ? <ItineraryBody reel={reel} details={reel.details} /> : null}
+          {reel.details.kind === 'resource' ? (
+            <ResourceDetailContent reel={reel} details={reel.details} />
+          ) : null}
+          {reel.details.kind === 'inspiration' || reel.details.kind === 'other' ? (
+            <GeneralReelDetailContent reel={reel} details={reel.details} />
+          ) : null}
+
+          <View style={styles.section}>
+            <SectionHeader title="Move to folder" />
+            <View style={styles.chips}>
+              {COLLECTION_ORDER.map((cat: ReelCategory) => {
+                const active = reel.category === cat;
+                return (
+                  <PressScale
+                    key={cat}
+                    onPress={() => {
+                      if (!active) recategorizeReel(reel.id, cat);
+                    }}
+                  >
+                    <Tag
+                      label={COLLECTION_META[cat].tag}
+                      category={active ? cat : undefined}
+                      size="md"
+                    />
+                  </PressScale>
+                );
+              })}
+            </View>
+          </View>
 
           {reel.orianeData ? (
             <View style={styles.section}>
@@ -130,6 +174,15 @@ function MetaChips({ reel }: { reel: ReelItem }) {
     const kind = courseKind(reel);
     chips.push(d.topic);
     if (!kind || d.courses.length) chips.push(`${d.courses.length} ${kind ? kind.items.toLowerCase() : 'courses'}`);
+  } else if (d.kind === 'resource') {
+    chips.push(RESOURCE_TYPE_LABELS[d.mediaType]);
+    if (d.topic.toLowerCase() !== RESOURCE_TYPE_LABELS[d.mediaType].toLowerCase()) chips.push(d.topic);
+    if (d.resources.length) chips.push(`${d.resources.length} ${d.resources.length === 1 ? 'item' : 'items'}`);
+  } else if (d.kind === 'inspiration') {
+    if (d.theme) chips.push(d.theme);
+    if (d.tags.length > 0) chips.push(...d.tags.slice(0, 2));
+  } else if (d.kind === 'other') {
+    if (d.tags.length > 0) chips.push(...d.tags.slice(0, 3));
   } else {
     chips.push(
       d.destination,
@@ -386,15 +439,7 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
       ) : null}
 
       {menuRows.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="What to order" />
-          {menuRows.map((row, idx) => (
-            <View key={`${idx}-${row.name}`} style={[styles.listRow, idx > 0 && styles.hairlineTop]}>
-              <Text style={[styles.ingredientName, styles.flex]}>{row.name}</Text>
-              <Text style={styles.price}>{row.price}</Text>
-            </View>
-          ))}
-        </View>
+        <PlaceMenuSection reel={reel} details={details} menuRows={menuRows} />
       ) : null}
 
       {details.bookingLinks?.length ? (
@@ -501,6 +546,54 @@ function CourseBody({ details, kind }: { details: CourseDetails; kind: ReturnTyp
   );
 }
 
+function PlaceMenuSection({
+  reel,
+  details,
+  menuRows,
+}: {
+  reel: ReelItem;
+  details: PlaceDetails;
+  menuRows: { name: string; price: string }[];
+}) {
+  const { isMustTryDish, toggleMustTryDish } = useReelsStore();
+  return (
+    <View style={styles.section}>
+      <SectionHeader title="What to order" />
+      {menuRows.map((row, idx) => {
+        const saved = isMustTryDish(reel.id, row.name);
+        return (
+          <View
+            key={`${idx}-${row.name}`}
+            style={[styles.listRow, idx > 0 && styles.hairlineTop]}
+          >
+            <View style={styles.flex}>
+              <Text style={styles.ingredientName}>{row.name}</Text>
+              {row.price ? <Text style={styles.caption}>{row.price}</Text> : null}
+            </View>
+            <PressScale
+              onPress={() =>
+                toggleMustTryDish({
+                  reelId: reel.id,
+                  placeName: details.placeName,
+                  city: details.city,
+                  dishName: row.name,
+                  priceLabel: row.price || '',
+                })
+              }
+            >
+              <Tag
+                label={saved ? '✓ Must-Try' : '+ Must-Try'}
+                category={saved ? 'recipe' : undefined}
+                size="md"
+              />
+            </PressScale>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function ItineraryBody({ reel, details }: { reel: ReelItem; details: ItineraryDetails }) {
   const days = Array.from(new Set(details.stops.map((s) => s.day))).sort((a, b) => a - b);
   const pins = useMemo(() => extractMapPins([reel]), [reel]);
@@ -530,7 +623,7 @@ function ItineraryBody({ reel, details }: { reel: ReelItem; details: ItineraryDe
                     {stop.area} · {stop.note}
                   </Text>
                 </View>
-                <Text style={styles.price}>{stop.estimatedAed > 0 ? formatAed(stop.estimatedAed) : 'Free'}</Text>
+                <Text style={styles.price}>{stop.estimatedAed > 0 ? formatAed(stop.estimatedAed) : 'TBD'}</Text>
               </View>
             ))}
         </View>

@@ -34,8 +34,11 @@ export function useReels() {
       all: reels.length,
       recipe: 0,
       course: 0,
+      resource: 0,
       place: 0,
       itinerary: 0,
+      inspiration: 0,
+      other: 0,
     };
     for (const reel of reels) {
       counts[reel.category] += 1;

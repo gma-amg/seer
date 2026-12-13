@@ -1,5 +1,5 @@
 import type { RisoArt } from '@/components/ui/riso/art';
-import type { ReelCategory, ReelItem } from '@/types/reel';
+import type { ReelCategory, ReelItem, ResourceMediaType } from '@/types/reel';
 
 type Rule = [RegExp, RisoArt];
 
@@ -42,11 +42,22 @@ const PLACE: Rule[] = [
   [/bakery|boulangerie/i, 'bread'],
 ];
 
+const RESOURCE_ART: Record<ResourceMediaType, RisoArt> = {
+  podcast: 'mic',
+  book: 'books',
+  youtube: 'laptop',
+  substack: 'laptop',
+  article: 'laptop',
+};
+
 const DEFAULTS: Record<ReelCategory, RisoArt> = {
   recipe: 'pot',
   place: 'plate',
   itinerary: 'suitcase',
   course: 'laptop',
+  resource: 'books',
+  inspiration: 'plant',
+  other: 'plant',
 };
 
 function rulesFor(category: ReelCategory): Rule[] {
@@ -56,7 +67,11 @@ function rulesFor(category: ReelCategory): Rule[] {
     case 'itinerary':
       return TRAVEL;
     case 'course':
+    case 'resource':
       return LEARN;
+    case 'inspiration':
+    case 'other':
+      return [...LEARN, ...FOOD, ...TRAVEL];
     case 'place':
       return [...PLACE, ...FOOD, ...TRAVEL];
   }
@@ -80,17 +95,23 @@ function corpus(reel: ReelItem): string {
   if (d.kind === 'itinerary') parts.push(d.destination, ...d.stops.map((s) => s.area));
   if (d.kind === 'place') parts.push(d.placeName, d.area, d.city, d.placeKind === 'hotel' ? 'hotel' : '');
   if (d.kind === 'course') parts.push(d.topic, ...d.courses.map((c) => c.title), ...d.keyTakeaways);
+  if (d.kind === 'resource') parts.push(d.topic, ...d.resources.map((r) => r.title), ...d.tags);
   return parts.filter(Boolean).join(' ');
 }
 
 export function artForReel(reel: ReelItem): RisoArt {
   const d = reel.details;
   const title = d.kind === 'itinerary' ? `${reel.title} ${d.destination}` : reel.title;
+  if (d.kind === 'resource') {
+    const byType = RESOURCE_ART[d.mediaType];
+    return d.mediaType === 'podcast' || d.mediaType === 'book' ? byType : match(LEARN, title) ?? byType;
+  }
   return artForText(title, reel.category, corpus(reel));
 }
 
 /** Podcasts and book lists live in the course collection but read differently. */
 export function courseKind(reel: ReelItem): { label: string; items: string; empty: string } | null {
+  if (reel.details.kind !== 'course') return null;
   const art = artForReel(reel);
   if (art === 'mic') return { label: 'Podcast', items: 'Episodes', empty: 'No episode links were found yet. Check the original caption.' };
   if (art === 'books') return { label: 'Reading list', items: 'Books', empty: 'No book titles were found yet. Check the original caption.' };

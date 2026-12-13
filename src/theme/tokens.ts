@@ -49,54 +49,98 @@ export interface CategoryTheme {
   ring: string;
   /** Small uppercase tag on save cards ("RECIPE · 20 MIN"). */
   pill: { bg: string; text: string };
+  /** Compatibility aliases for badge/chip styling. */
+  bg: string;
+  text: string;
+  border: string;
 }
 
-const categoryTheme: Record<ReelCategory, CategoryTheme> = {
+const rawCategoryTheme = {
   recipe: {
-    kind: 'recipe',
+    kind: 'recipe' as const,
     accent: palette.tomato,
     tagText: '#B83A23',
     tagBorder: '#F2D3CB',
     well: '#FDF3F0',
     folderTint: '#F6E3DE',
-    glow: [palette.blush, palette.butter],
+    glow: [palette.blush, palette.butter] as [string, string],
     ring: palette.tomato,
     pill: { bg: '#FCE4E8', text: '#A3263A' },
   },
   place: {
-    kind: 'place',
+    kind: 'place' as const,
     accent: palette.cobalt,
     tagText: palette.cobalt,
     tagBorder: '#D6DDF2',
     well: '#F1F4FB',
     folderTint: '#E3E8F6',
-    glow: ['#8EA2E0', palette.sky],
+    glow: ['#8EA2E0', palette.sky] as [string, string],
     ring: palette.cobalt,
     pill: { bg: '#E3EEFB', text: palette.cobalt },
   },
   itinerary: {
-    kind: 'trip',
+    kind: 'trip' as const,
     accent: palette.tomato,
     tagText: palette.ink,
     tagBorder: '#EFE0A8',
     well: '#FEFAEE',
     folderTint: '#F8EDC9',
-    glow: [palette.butter, palette.blush],
+    glow: [palette.butter, palette.blush] as [string, string],
     ring: '#C9A227',
     pill: { bg: palette.butterTint, text: palette.cocoa },
   },
   course: {
-    kind: 'other',
+    kind: 'other' as const,
     accent: palette.sage,
     tagText: palette.ink,
     tagBorder: '#CFE6E9',
     well: '#F2F8F9',
     folderTint: '#E2F0F1',
-    glow: [palette.sky, '#B5D3A8'],
+    glow: [palette.sky, '#B5D3A8'] as [string, string],
     ring: palette.sage,
     pill: { bg: '#E3EEDC', text: '#2E7D4F' },
   },
+  resource: {
+    kind: 'other' as const,
+    accent: palette.cobalt,
+    tagText: '#0369A1',
+    tagBorder: '#BAE6FD',
+    well: '#F0F9FF',
+    folderTint: '#E0F2FE',
+    glow: [palette.sky, '#8EA2E0'] as [string, string],
+    ring: '#0369A1',
+    pill: { bg: '#E0F2FE', text: '#0369A1' },
+  },
+  inspiration: {
+    kind: 'other' as const,
+    accent: palette.tomato,
+    tagText: '#9D174D',
+    tagBorder: '#FBCFE8',
+    well: '#FDF2F8',
+    folderTint: '#FCE7F3',
+    glow: [palette.blush, palette.butter] as [string, string],
+    ring: '#9D174D',
+    pill: { bg: '#FCE7F3', text: '#9D174D' },
+  },
+  other: {
+    kind: 'other' as const,
+    accent: palette.muted,
+    tagText: palette.ink,
+    tagBorder: palette.hairline,
+    well: palette.surface2,
+    folderTint: palette.surface2,
+    glow: [palette.surface2, palette.hairline] as [string, string],
+    ring: palette.muted,
+    pill: { bg: palette.surface2, text: palette.muted },
+  },
 };
+
+const categoryTheme: Record<ReelCategory, CategoryTheme> = Object.fromEntries(
+  Object.entries(rawCategoryTheme).map(([k, v]) => [
+    k,
+    { ...v, bg: v.pill.bg, text: v.tagText, border: v.tagBorder },
+  ]),
+) as Record<ReelCategory, CategoryTheme>;
 
 export const fonts = {
   display: 'Fraunces_400Regular',
@@ -112,6 +156,23 @@ export const fonts = {
 export const tokens = {
   colors: {
     ...palette,
+    // Compatibility aliases mapped onto the Seer v2.1 design-kit palette
+    canvasOuter: palette.backdrop,
+    background: palette.bg,
+    surface: palette.surface1,
+    surfaceMuted: palette.surface2,
+    border: palette.hairline,
+    borderStrong: '#DCD6CE',
+    textPrimary: palette.ink,
+    textSecondary: palette.muted,
+    textMuted: palette.placeholder,
+    textOnAccent: palette.white,
+    accent: palette.tomato,
+    accentSubtle: palette.surface2,
+    danger: palette.tomato,
+    dangerBg: '#FDF3F0',
+    success: '#2E7D4F',
+    successBg: '#E3EEDC',
     category: categoryTheme,
   },
 
@@ -133,6 +194,7 @@ export const tokens = {
   screenMargin: 20,
 
   radius: {
+    sm: 8,
     thumb: 10,
     md: 14,
     card: 20,
@@ -160,13 +222,16 @@ export const tokens = {
       letterSpacing: -0.48,
     },
     title: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22 },
+    heading: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 22 },
     body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 24 },
+    bodyStrong: { fontFamily: fonts.uiBold, fontSize: 15, lineHeight: 21 },
     cardTitle: { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 19 },
     small: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20 },
     smallMedium: { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 20 },
     helper: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18 },
     caption: { fontFamily: fonts.ui, fontSize: 12, lineHeight: 16 },
     captionMedium: { fontFamily: fonts.uiMedium, fontSize: 12, lineHeight: 16 },
+    micro: { fontFamily: fonts.uiMedium, fontSize: 11, lineHeight: 14 },
     tag: { fontFamily: fonts.uiMedium, fontSize: 11, lineHeight: 14 },
     hand: { fontFamily: fonts.hand, fontSize: 21, lineHeight: 24 },
   },

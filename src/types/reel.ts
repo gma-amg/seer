@@ -1,13 +1,43 @@
-export type ReelCategory = 'recipe' | 'course' | 'place' | 'itinerary';
+export type ReelCategory =
+  | 'recipe'
+  | 'course'
+  | 'resource'
+  | 'place'
+  | 'itinerary'
+  | 'inspiration'
+  | 'other';
+
+export type ResourceMediaType =
+  | 'book'
+  | 'podcast'
+  | 'youtube'
+  | 'substack'
+  | 'article';
+
+export const RESOURCE_TYPE_LABELS: Record<ResourceMediaType, string> = {
+  book: 'Book',
+  podcast: 'Podcast',
+  youtube: 'YouTube',
+  substack: 'Substack',
+  article: 'Article',
+};
 
 export type ReelPlatform = 'instagram' | 'tiktok';
 
 export type PlaceKind = 'restaurant' | 'hotel' | 'attraction';
 
+export interface LiveGroceryOffer {
+  store: string;
+  productTitle: string;
+  priceAed: number;
+  url: string;
+}
+
 export interface IngredientItem {
   name: string;
   quantity: string;
   estimatedAed: number;
+  liveOffers?: LiveGroceryOffer[];
   deliveryLinks: {
     app: 'Talabat' | 'Noon Minutes' | 'Instashop' | 'Careem Quik';
     estimatedAed?: number;
@@ -82,11 +112,95 @@ export interface ItineraryDetails {
   stops: ItineraryStop[];
 }
 
+export interface InspirationDetails {
+  kind: 'inspiration';
+  quote?: string;
+  theme: string;
+  takeaways: string[];
+  tags: string[];
+}
+
+export interface ResourceEntry {
+  id: string;
+  title: string;
+  creator: string;
+  mediaType: ResourceMediaType;
+  note?: string;
+  url: string;
+}
+
+export interface ResourceDetails {
+  kind: 'resource';
+  mediaType: ResourceMediaType;
+  topic: string;
+  resources: ResourceEntry[];
+  keyTakeaways: string[];
+  tags: string[];
+}
+
+export interface OtherDetails {
+  kind: 'other';
+  keyPoints: string[];
+  tags: string[];
+}
+
 export type ReelDetails =
   | RecipeDetails
   | CourseDetails
+  | ResourceDetails
   | PlaceDetails
-  | ItineraryDetails;
+  | ItineraryDetails
+  | InspirationDetails
+  | OtherDetails;
+
+export interface MustTryDish {
+  id: string;
+  reelId: string;
+  placeName: string;
+  city: string;
+  dishName: string;
+  priceLabel: string;
+  tried: boolean;
+  addedAt: string;
+}
+
+export interface OrianeComment {
+  text: string;
+  author: string | null;
+  likesCount: number | null;
+}
+
+export interface AIReelInsights {
+  category: ReelCategory;
+  title?: string;
+  summary?: string;
+  placeKind?: PlaceKind | null;
+  placeQuery?: string | null;
+  quote?: string | null;
+  theme?: string | null;
+  takeaways?: string[];
+  ingredients?: { name: string; quantity: string; estimatedAed: number }[];
+  steps?: string[];
+  menuItems?: ExtractedMenuItem[];
+  courses?: CourseEntry[];
+  resourceType?: ResourceMediaType | null;
+  resources?: {
+    title: string;
+    creator?: string;
+    mediaType?: ResourceMediaType;
+    note?: string;
+    url?: string;
+  }[];
+  stops?: {
+    day: number;
+    timeSlot: string;
+    title: string;
+    area: string;
+    note: string;
+    estimatedAed: number;
+  }[];
+  commentHighlights?: string[];
+}
 
 export interface ExtractedPromo {
   summary: string;
@@ -159,7 +273,10 @@ export interface OrianeMetadata {
   locationName: string | null;
   locationCity: string | null;
   locationCompleteAddress: string | null;
+  popularComments?: OrianeComment[];
+  frames?: string[];
   extracted: ExtractedInsights;
+  aiInsights?: AIReelInsights | null;
   googlePlace?: GooglePlaceData | null;
 }
 
@@ -184,8 +301,11 @@ export interface ReelItem {
 export const CATEGORY_LABELS: Record<ReelCategory, string> = {
   recipe: 'Recipe',
   course: 'Courses',
+  resource: 'Resources',
   place: 'Place',
   itinerary: 'Itinerary',
+  inspiration: 'Inspiration',
+  other: 'Other',
 };
 
 export const CATEGORY_FILTER_OPTIONS: {
@@ -195,6 +315,9 @@ export const CATEGORY_FILTER_OPTIONS: {
   { key: 'all', label: 'All' },
   { key: 'recipe', label: 'Recipes' },
   { key: 'course', label: 'Courses' },
+  { key: 'resource', label: 'Resources' },
   { key: 'place', label: 'Places' },
   { key: 'itinerary', label: 'Itineraries' },
+  { key: 'inspiration', label: 'Inspiration' },
+  { key: 'other', label: 'Other' },
 ];

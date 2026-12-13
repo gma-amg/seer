@@ -9,6 +9,7 @@ import { artForReel } from '@/utils/saveArt';
 import { ReelItem } from '@/types/reel';
 import { platformLabel } from '@/utils/format';
 import { CategoryBadge } from './CategoryBadge';
+import { ResourceMediaPill } from './details/ResourceDetailContent';
 
 interface ReelCardProps {
   reel: ReelItem;
@@ -29,7 +30,12 @@ export function ReelCard({ reel, onPress }: ReelCardProps) {
         <RisoTile art={artForReel(reel)} width={78} height={90} />
       </View>
       <View style={styles.body}>
-        <CategoryBadge category={reel.category} />
+        <View style={styles.badgeGroup}>
+          {reel.details.kind === 'resource' ? (
+            <ResourceMediaPill mediaType={reel.details.mediaType} />
+          ) : null}
+          <CategoryBadge category={reel.category} />
+        </View>
         <Text style={styles.title} numberOfLines={2}>
           {reel.title}
         </Text>
@@ -55,6 +61,12 @@ const styles = StyleSheet.create({
     borderColor: tokens.colors.hairline,
     borderRadius: tokens.radius.card,
     padding: 12,
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   thumb: {
     width: 84,

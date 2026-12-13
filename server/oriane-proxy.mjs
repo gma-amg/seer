@@ -11,6 +11,25 @@ const METRO_PORT = Number(process.env.METRO_PORT || 8082);
 const ORIANE_BASE_URL = 'https://connect.oriane.xyz';
 const ORIANE_API_KEY = process.env.ORIANE_API_KEY || '';
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const LLM_API_KEY =
+  process.env.LLM_API_KEY ||
+  process.env.GROQ_API_KEY ||
+  process.env.OPENROUTER_API_KEY ||
+  '';
+const LLM_API_URL =
+  process.env.LLM_API_URL ||
+  (process.env.GROQ_API_KEY
+    ? 'https://api.groq.com/openai/v1/chat/completions'
+    : process.env.OPENROUTER_API_KEY
+      ? 'https://openrouter.ai/api/v1/chat/completions'
+      : 'https://api.groq.com/openai/v1/chat/completions');
+const LLM_MODEL =
+  process.env.LLM_MODEL ||
+  (process.env.OPENROUTER_API_KEY && !process.env.GROQ_API_KEY
+    ? 'meta-llama/llama-3.3-70b-instruct:free'
+    : 'openai/gpt-oss-20b');
 const GOOGLE_PLACES_TEXT_SEARCH_URL =
   'https://places.googleapis.com/v1/places:searchText';
 const GOOGLE_PLACES_FIELD_MASK = [
@@ -57,7 +76,7 @@ function sendJson(res, statusCode, payload) {
 }
 
 function readJsonBody(req) {
-  const MAX_BYTES = 64 * 1024;
+  const MAX_BYTES = 512 * 1024;
   return new Promise((resolve, reject) => {
     const chunks = [];
     let totalBytes = 0;
@@ -306,7 +325,234 @@ function normalizeOrianeResult(item, source) {
     locationCompleteAddress: item.locationCompleteAddress ?? null,
     latitude,
     longitude,
+    popularComments: Array.isArray(item.popularComments)
+      ? item.popularComments
+          .map((c) => {
+            if (typeof c === 'string') {
+              return { text: c.trim(), author: null, likesCount: null };
+            }
+            if (c && typeof c === 'object') {
+              const text = String(c.text ?? c.comment ?? c.body ?? '').trim();
+              if (!text) return null;
+              return {
+                text: text.slice(0, 220),
+                author: c.author ?? c.username ?? c.profileHandle ?? null,
+                likesCount:
+                  typeof c.likesCount === 'number' ? c.likesCount : null,
+              };
+            }
+            return null;
+          })
+          .filter(Boolean)
+          .slice(0, 6)
+      : [],
+    frames: Array.isArray(firstMedia?.frames ?? item.frames)
+      ? (firstMedia?.frames ?? item.frames)
+          .map((f) => (typeof f === 'string' ? f : f?.url ?? f?.mediaUrl ?? ''))
+          .filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u))
+          .slice(0, 6)
+      : [],
   };
+}
+
+const VALID_CATEGORIES = new Set([
+  'recipe',
+  'course',
+  'resource',
+  'place',
+  'itinerary',
+  'inspiration',
+  'other',
+]);
+
+const VALID_RESOURCE_TYPES = new Set([
+  'book',
+  'podcast',
+  'youtube',
+  'substack',
+  'article',
+]);
+
+async function classifyAndExtractWithLLM(normalized) {
+  if (!LLM_API_KEY) return null;
+  const promptPayload = {
+    title: normalized.title,
+    caption: (normalized.caption || '').slice(0, 1800),
+    transcript: (normalized.transcript || '').slice(0, 1400),
+    onScreenText: (normalized.onScreenText || []).slice(0, 10),
+    hashtags: (normalized.hashtags || []).slice(0, 15),
+    mentions: (normalized.mentions || []).slice(0, 8),
+    locationName: normalized.locationName,
+    locationCity: normalized.locationCity,
+    popularComments: (normalized.popularComments || [])
+      .map((c) => c.text)
+      .slice(0, 5),
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    const res = await fetch(LLM_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${LLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: LLM_MODEL,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You classify social media reels into exactly one category: "recipe", "course", "resource", "place", "itinerary", "inspiration", or "other". ' +
+              'Use "course" ONLY for structured courses, bootcamps, or certifications. ' +
+              'Use "resource" for books, podcasts, YouTube videos/channels, Substacks/newsletters, or articles/reading lists. ' +
+              'Use "inspiration" for motivational quotes, fitness/running, mindset, self-improvement, or aesthetic lifestyle reels. ' +
+              'Use "other" if it does not clearly fit any of those. Never classify non-location reels as "place". ' +
+              'Return valid JSON with keys: category, title, summary, placeKind ("restaurant"|"hotel"|"attraction"|null), placeQuery (string|null), quote (string|null), theme (string|null), resourceType ("book"|"podcast"|"youtube"|"substack"|"article"|null), resources ([{title,creator,mediaType,note,url}]), takeaways (string[]), ingredients ([{name,quantity,estimatedAed}]), steps (string[]), menuItems ([{name,priceLabel}]), courses ([{title,provider,audience,duration,costLabel,url}]), stops ([{day,timeSlot,title,area,note,estimatedAed}]), commentHighlights (string[]).',
+          },
+          {
+            role: 'user',
+            content: JSON.stringify(promptPayload),
+          },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const raw = json?.choices?.[0]?.message?.content;
+    if (!raw || typeof raw !== 'string') return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !VALID_CATEGORIES.has(parsed.category)) return null;
+    const strArr = (val) =>
+      Array.isArray(val)
+        ? val.filter((x) => typeof x === 'string' && x.trim().length > 0)
+        : [];
+    return {
+      category: parsed.category,
+      title: typeof parsed.title === 'string' ? parsed.title.trim() : undefined,
+      summary:
+        typeof parsed.summary === 'string' ? parsed.summary.trim() : undefined,
+      placeKind:
+        parsed.placeKind === 'restaurant' ||
+        parsed.placeKind === 'hotel' ||
+        parsed.placeKind === 'attraction'
+          ? parsed.placeKind
+          : null,
+      placeQuery:
+        typeof parsed.placeQuery === 'string' && parsed.placeQuery.trim()
+          ? parsed.placeQuery.trim()
+          : null,
+      quote:
+        typeof parsed.quote === 'string' && parsed.quote.trim()
+          ? parsed.quote.trim()
+          : null,
+      theme:
+        typeof parsed.theme === 'string' && parsed.theme.trim()
+          ? parsed.theme.trim()
+          : null,
+      takeaways: strArr(parsed.takeaways),
+      steps: strArr(parsed.steps),
+      commentHighlights: strArr(parsed.commentHighlights),
+      ingredients: Array.isArray(parsed.ingredients)
+        ? parsed.ingredients.filter((i) => i && typeof i.name === 'string')
+        : [],
+      menuItems: Array.isArray(parsed.menuItems)
+        ? parsed.menuItems
+            .filter((m) => m && typeof m.name === 'string')
+            .map((m) => ({
+              name: m.name.trim(),
+              priceLabel:
+                typeof m.priceLabel === 'string' ? m.priceLabel.trim() : '',
+            }))
+        : [],
+      courses: Array.isArray(parsed.courses)
+        ? parsed.courses.filter((c) => c && typeof c.title === 'string')
+        : [],
+      resourceType: VALID_RESOURCE_TYPES.has(parsed.resourceType)
+        ? parsed.resourceType
+        : null,
+      resources: Array.isArray(parsed.resources)
+        ? parsed.resources
+            .filter((r) => r && typeof r.title === 'string')
+            .map((r) => ({
+              title: r.title.trim(),
+              creator: typeof r.creator === 'string' ? r.creator.trim() : '',
+              mediaType: VALID_RESOURCE_TYPES.has(r.mediaType)
+                ? r.mediaType
+                : VALID_RESOURCE_TYPES.has(parsed.resourceType)
+                  ? parsed.resourceType
+                  : 'article',
+              note: typeof r.note === 'string' ? r.note.trim() : '',
+              url:
+                typeof r.url === 'string' && /^https?:\/\//i.test(r.url.trim())
+                  ? r.url.trim()
+                  : '',
+            }))
+        : [],
+      stops: Array.isArray(parsed.stops)
+        ? parsed.stops.filter((s) => s && typeof s.title === 'string')
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function hasStrongPlaceSignal(normalized) {
+  if (normalized.locationName || normalized.locationCompleteAddress) return true;
+  if (
+    typeof normalized.latitude === 'number' &&
+    typeof normalized.longitude === 'number'
+  ) {
+    return true;
+  }
+  const text = [
+    normalized.title || '',
+    normalized.caption || '',
+    ...(normalized.hashtags || []),
+    ...(normalized.onScreenText || []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  if (text.includes('📍')) return true;
+  if (
+    /\b(recipe|ingredients|cook|bake|tablespoon|teaspoon|flash fry)\b/.test(
+      text,
+    )
+  ) {
+    return false;
+  }
+  return /\b(restaurant|cafe|bakery|bistro|hotel|resort|staycation|wheretoeat|dubairestaurant|brunch|dinner|coffee|menu|buffet|dine|reservation|rooftop|opening|pastry)\b/.test(
+    text,
+  );
+}
+
+async function enrichNormalizedReel(normalized) {
+  const aiInsights = await classifyAndExtractWithLLM(normalized);
+  const shouldLookupPlace = aiInsights
+    ? aiInsights.category === 'place' || aiInsights.category === 'itinerary'
+    : hasStrongPlaceSignal(normalized);
+
+  let googlePlace = null;
+  if (shouldLookupPlace) {
+    const placeQuery =
+      (typeof aiInsights?.placeQuery === 'string' &&
+        aiInsights.placeQuery.trim()) ||
+      buildGooglePlaceQuery(normalized);
+    if (placeQuery) {
+      const lookup = await lookupGooglePlace(placeQuery, {
+        latitude: normalized.latitude,
+        longitude: normalized.longitude,
+      });
+      googlePlace = lookup.place;
+    }
+  }
+  return { ...normalized, aiInsights, googlePlace };
 }
 
 const PRICE_LEVEL_LABELS = {
@@ -571,14 +817,10 @@ async function handleOrianeReel(req, res) {
       : null;
     if (searchHit) {
       const normalized = normalizeOrianeResult(searchHit, 'oriane_search');
-      const placeQuery = buildGooglePlaceQuery(normalized);
-      const { place: googlePlace } = await lookupGooglePlace(placeQuery, {
-        latitude: normalized.latitude,
-        longitude: normalized.longitude,
-      });
+      const enriched = await enrichNormalizedReel(normalized);
       return sendJson(res, 200, {
         ok: true,
-        data: { ...normalized, googlePlace },
+        data: enriched,
       });
     }
 
@@ -612,14 +854,10 @@ async function handleOrianeReel(req, res) {
       : null;
     if (acquireHit) {
       const normalized = normalizeOrianeResult(acquireHit, 'oriane_acquire');
-      const placeQuery = buildGooglePlaceQuery(normalized);
-      const { place: googlePlace } = await lookupGooglePlace(placeQuery, {
-        latitude: normalized.latitude,
-        longitude: normalized.longitude,
-      });
+      const enriched = await enrichNormalizedReel(normalized);
       return sendJson(res, 200, {
         ok: true,
-        data: { ...normalized, googlePlace },
+        data: enriched,
       });
     }
 
@@ -996,63 +1234,304 @@ function buildMapsEmbedHtml() {
 </html>`;
 }
 
-const server = http.createServer((req, res) => {
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 40;
+const rateBuckets = new Map();
+
+function checkRateLimit(req) {
+  const nfIp = req.headers['x-nf-client-connection-ip'];
+  const ip =
+    (typeof nfIp === 'string' && nfIp.trim()) ||
+    req.socket?.remoteAddress ||
+    'unknown';
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
+    rateBuckets.set(ip, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+const UAE_GROCERY_STORES = [
+  { name: 'QualityFood UAE', host: 'www.qualityfood.ae' },
+  { name: 'Casinetto UAE', host: 'casinetto.com' },
+];
+const GROCERY_CACHE_TTL_MS = 10 * 60_000;
+const groceryPriceCache = new Map();
+
+function scoreProductMatch(query, title) {
+  const qWords = query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2);
+  const tLower = String(title || '').toLowerCase();
+  if (!qWords.length) return 0;
+  let hits = 0;
+  for (const w of qWords) {
+    if (tLower.includes(w)) hits += 1;
+  }
+  return hits / qWords.length;
+}
+
+async function lookupUaeGroceryOffers(ingredientName) {
+  const key = ingredientName.trim().toLowerCase();
+  if (!key) return [];
+  const cached = groceryPriceCache.get(key);
+  if (cached && Date.now() - cached.at < GROCERY_CACHE_TTL_MS) {
+    return cached.offers;
+  }
+
+  const results = await Promise.all(
+    UAE_GROCERY_STORES.map(async (store) => {
+      try {
+        const url = `https://${store.host}/search/suggest.json?q=${encodeURIComponent(
+          ingredientName,
+        )}&resources%5Btype%5D=product&resources%5Blimit%5D=5`;
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; SeerApp/1.0)',
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        const products = json?.resources?.results?.products;
+        if (!Array.isArray(products) || products.length === 0) return null;
+
+        const candidates = products
+          .map((p) => {
+            const priceAed = Number.parseFloat(String(p.price ?? ''));
+            if (!Number.isFinite(priceAed) || priceAed <= 0 || priceAed > 500) {
+              return null;
+            }
+            return {
+              store: store.name,
+              productTitle: String(p.title || ingredientName).trim(),
+              priceAed: Math.round(priceAed * 100) / 100,
+              url: p.url?.startsWith('http')
+                ? p.url
+                : `https://${store.host}${p.url || ''}`,
+              available: p.available !== false,
+              score: scoreProductMatch(ingredientName, p.title),
+            };
+          })
+          .filter(Boolean)
+          .filter((c) => c.score >= 0.45);
+
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => {
+          if (a.available !== b.available) return a.available ? -1 : 1;
+          if (Math.abs(b.score - a.score) > 0.2) return b.score - a.score;
+          return a.priceAed - b.priceAed;
+        });
+        const best = candidates[0];
+        return {
+          store: best.store,
+          productTitle: best.productTitle,
+          priceAed: best.priceAed,
+          url: best.url,
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  const offers = results
+    .filter(Boolean)
+    .sort((a, b) => a.priceAed - b.priceAed);
+  groceryPriceCache.set(key, { at: Date.now(), offers });
+  return offers;
+}
+
+async function handleGroceryPrices(req, res) {
+  if (!checkRateLimit(req)) {
+    sendJson(res, 429, {
+      ok: false,
+      reason: 'rate_limited',
+      message: 'Too many requests; please wait a moment.',
+    });
+    return;
+  }
+  const body = await readJsonBody(req);
+  const ingredients = Array.isArray(body?.ingredients)
+    ? body.ingredients
+        .map((x) => (typeof x === 'string' ? x.trim() : ''))
+        .filter(Boolean)
+        .slice(0, 15)
+    : [];
+  if (ingredients.length === 0) {
+    sendJson(res, 400, {
+      ok: false,
+      reason: 'invalid_input',
+      message: 'Provide an array of ingredient names.',
+    });
+    return;
+  }
+
+  const entries = await Promise.all(
+    ingredients.map(async (name) => {
+      const offers = await lookupUaeGroceryOffers(name);
+      return [name, offers];
+    }),
+  );
+
+  sendJson(res, 200, {
+    ok: true,
+    currency: 'AED',
+    stores: UAE_GROCERY_STORES.map((s) => s.name),
+    prices: Object.fromEntries(entries),
+  });
+}
+
+async function handleVaultState(req, res) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    sendJson(res, 200, {
+      ok: true,
+      persistence: 'local',
+      found: false,
+    });
+    return;
+  }
+
+  const headers = {
+    apikey: SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    'Content-Type': 'application/json',
+  };
+
+  if (req.method === 'GET') {
+    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    const guestId = (parsedUrl.searchParams.get('guestId') || '').trim();
+    if (!guestId || guestId.length > 80) {
+      sendJson(res, 400, { ok: false, reason: 'invalid_guest_id' });
+      return;
+    }
+    const sbRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/seer_vault_states?guest_id=eq.${encodeURIComponent(
+        guestId,
+      )}&select=reels,must_try_dishes,updated_at&limit=1`,
+      { headers, signal: AbortSignal.timeout(5000) },
+    );
+    if (!sbRes.ok) {
+      sendJson(res, 200, { ok: true, persistence: 'local', found: false });
+      return;
+    }
+    const rows = await sbRes.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    sendJson(res, 200, {
+      ok: true,
+      persistence: 'supabase',
+      found: Boolean(row),
+      reels: row?.reels ?? [],
+      mustTryDishes: row?.must_try_dishes ?? [],
+    });
+    return;
+  }
+
+  if (req.method === 'PUT') {
+    if (!checkRateLimit(req)) {
+      sendJson(res, 429, { ok: false, reason: 'rate_limited' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const guestId =
+      typeof body?.guestId === 'string' ? body.guestId.trim() : '';
+    if (!guestId || guestId.length > 80) {
+      sendJson(res, 400, { ok: false, reason: 'invalid_guest_id' });
+      return;
+    }
+    const payload = {
+      guest_id: guestId,
+      reels: Array.isArray(body?.reels) ? body.reels.slice(0, 200) : [],
+      must_try_dishes: Array.isArray(body?.mustTryDishes)
+        ? body.mustTryDishes.slice(0, 200)
+        : [],
+      updated_at: new Date().toISOString(),
+    };
+    const sbRes = await fetch(`${SUPABASE_URL}/rest/v1/seer_vault_states`, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    });
+    sendJson(res, 200, {
+      ok: sbRes.ok,
+      persistence: sbRes.ok ? 'supabase' : 'local',
+    });
+  }
+}
+
+export async function handleApiRequest(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (req.method === 'GET' && urlPath === '/api/health') {
-    return sendJson(res, 200, {
+    sendJson(res, 200, {
       ok: true,
       orianeConfigured: Boolean(ORIANE_API_KEY),
       googlePlacesConfigured: Boolean(GOOGLE_MAPS_API_KEY),
+      llmConfigured: Boolean(LLM_API_KEY),
+      llmModel: LLM_API_KEY ? LLM_MODEL : null,
+      supabaseConfigured: Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY),
     });
+    return true;
   }
 
   if (req.method === 'GET' && urlPath === '/api/places/photo') {
     if (!GOOGLE_MAPS_API_KEY) {
       res.writeHead(503);
       res.end('Google Places API key not configured');
-      return;
+      return true;
     }
     const parsedUrl = new URL(req.url || '/', 'http://localhost');
     const photoName = parsedUrl.searchParams.get('name') || '';
     if (!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photoName)) {
       res.writeHead(400);
       res.end('Invalid photo name');
-      return;
+      return true;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    fetch(
-      `https://places.googleapis.com/v1/${photoName}/media?maxWidthPx=800`,
-      {
-        headers: { 'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY },
-        redirect: 'follow',
-        signal: controller.signal,
-      },
-    )
-      .then(async (upstream) => {
-        if (!upstream.ok) {
-          res.writeHead(upstream.status);
-          res.end('Photo unavailable');
-          return;
-        }
-        const contentType =
-          upstream.headers.get('content-type') || 'image/jpeg';
-        const buf = Buffer.from(await upstream.arrayBuffer());
-        res.writeHead(200, {
-          'Content-Type': contentType,
-          'Cache-Control': 'public, max-age=3600',
-        });
-        res.end(buf);
-      })
-      .catch(() => {
-        if (!res.headersSent) {
-          res.writeHead(502);
-          res.end('Failed to fetch photo');
-        }
-      })
-      .finally(() => clearTimeout(timer));
-    return;
+    try {
+      const upstream = await fetch(
+        `https://places.googleapis.com/v1/${photoName}/media?maxWidthPx=800`,
+        {
+          headers: { 'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY },
+          redirect: 'follow',
+          signal: controller.signal,
+        },
+      );
+      if (!upstream.ok) {
+        res.writeHead(upstream.status);
+        res.end('Photo unavailable');
+        return true;
+      }
+      const contentType =
+        upstream.headers.get('content-type') || 'image/jpeg';
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': 'public, max-age=3600',
+      });
+      res.end(buf);
+    } catch {
+      if (!res.headersSent) {
+        res.writeHead(502);
+        res.end('Failed to fetch photo');
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+    return true;
   }
 
   if (req.method === 'GET' && urlPath === '/api/maps/embed') {
@@ -1062,84 +1541,120 @@ const server = http.createServer((req, res) => {
       'Cache-Control': 'no-store',
     });
     res.end(html);
-    return;
+    return true;
   }
 
   if (req.method === 'POST' && urlPath === '/api/places/search') {
-    Promise.resolve(handleGooglePlacesSearch(req, res)).catch((err) => {
-      if (!res.headersSent) {
-        sendJson(res, 500, {
-          ok: false,
-          reason: 'internal_error',
-          message: err instanceof Error ? err.message : 'Unexpected proxy error',
-        });
-      }
-    });
-    return;
+    if (!checkRateLimit(req)) {
+      sendJson(res, 429, { ok: false, reason: 'rate_limited' });
+      return true;
+    }
+    await handleGooglePlacesSearch(req, res);
+    return true;
+  }
+
+  if (
+    (req.method === 'GET' || req.method === 'PUT') &&
+    urlPath === '/api/vault/state'
+  ) {
+    if (!checkRateLimit(req)) {
+      sendJson(res, 429, { ok: false, reason: 'rate_limited' });
+      return true;
+    }
+    await handleVaultState(req, res);
+    return true;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/grocery/prices') {
+    await handleGroceryPrices(req, res);
+    return true;
   }
 
   if (req.method === 'POST' && urlPath === '/api/oriane/reel') {
-    Promise.resolve(handleOrianeReel(req, res)).catch((err) => {
-      if (!res.headersSent) {
-        sendJson(res, 500, {
-          ok: false,
-          reason: 'internal_error',
-          message: err instanceof Error ? err.message : 'Unexpected proxy error',
-        });
-      }
-    });
-    return;
+    if (!checkRateLimit(req)) {
+      sendJson(res, 429, {
+        ok: false,
+        reason: 'rate_limited',
+        message: 'Too many requests; please wait a moment.',
+      });
+      return true;
+    }
+    await handleOrianeReel(req, res);
+    return true;
   }
 
-  proxyToMetro(req, res);
-});
-
-// Forward WebSocket upgrades (Expo Metro HMR)
-server.on('upgrade', (req, socket, head) => {
-  const upstream = net.connect(METRO_PORT, METRO_HOST, () => {
-    upstream.write(
-      `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
-        Object.entries(req.headers)
-          .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
-          .join('\r\n') +
-        '\r\n\r\n',
-    );
-    if (head.length > 0) upstream.write(head);
-    upstream.pipe(socket);
-    socket.pipe(upstream);
-  });
-  upstream.on('error', () => socket.destroy());
-});
-
-const START_METRO = process.argv.includes('--start-metro');
-
-let metroChild = null;
-if (START_METRO) {
-  const expoCliPath = require.resolve('expo/bin/cli');
-  metroChild = spawn(
-    process.execPath,
-    [expoCliPath, 'start', '--web', '--port', String(METRO_PORT)],
-    { stdio: 'inherit' },
-  );
-  const shutdown = () => {
-    if (metroChild && !metroChild.killed) {
-      metroChild.kill('SIGTERM');
-    }
-    server.close(() => process.exit(0));
-  };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
-  metroChild.on('error', (err) => {
-    console.error('[seer-proxy] Failed to start Metro:', err.message);
-    server.close(() => process.exit(1));
-  });
-  metroChild.on('exit', (code) => {
-    server.close(() => process.exit(code ?? 0));
-  });
+  return false;
 }
 
-server.listen(LISTEN_PORT, '0.0.0.0', () => {
-  console.log(
-    `[seer-proxy] Listening on http://0.0.0.0:${LISTEN_PORT} -> Metro:${METRO_PORT} (Oriane ${ORIANE_API_KEY ? 'LIVE' : 'UNCONFIGURED'})`,
-  );
-});
+const IS_SERVERLESS = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME,
+);
+
+if (!IS_SERVERLESS) {
+  const server = http.createServer((req, res) => {
+    handleApiRequest(req, res)
+      .then((handled) => {
+        if (!handled) proxyToMetro(req, res);
+      })
+      .catch((err) => {
+        if (!res.headersSent) {
+          sendJson(res, 500, {
+            ok: false,
+            reason: 'internal_error',
+            message:
+              err instanceof Error ? err.message : 'Unexpected proxy error',
+          });
+        }
+      });
+  });
+
+  // Forward WebSocket upgrades (Expo Metro HMR)
+  server.on('upgrade', (req, socket, head) => {
+    const upstream = net.connect(METRO_PORT, METRO_HOST, () => {
+      upstream.write(
+        `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
+          Object.entries(req.headers)
+            .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
+            .join('\r\n') +
+          '\r\n\r\n',
+      );
+      if (head.length > 0) upstream.write(head);
+      upstream.pipe(socket);
+      socket.pipe(upstream);
+    });
+    upstream.on('error', () => socket.destroy());
+  });
+
+  const START_METRO = process.argv.includes('--start-metro');
+
+  let metroChild = null;
+  if (START_METRO) {
+    const expoCliPath = require.resolve('expo/bin/cli');
+    metroChild = spawn(
+      process.execPath,
+      [expoCliPath, 'start', '--web', '--port', String(METRO_PORT)],
+      { stdio: 'inherit' },
+    );
+    const shutdown = () => {
+      if (metroChild && !metroChild.killed) {
+        metroChild.kill('SIGTERM');
+      }
+      server.close(() => process.exit(0));
+    };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+    metroChild.on('error', (err) => {
+      console.error('[seer-proxy] Failed to start Metro:', err.message);
+      server.close(() => process.exit(1));
+    });
+    metroChild.on('exit', (code) => {
+      server.close(() => process.exit(code ?? 0));
+    });
+  }
+
+  server.listen(LISTEN_PORT, '0.0.0.0', () => {
+    console.log(
+      `[seer-proxy] Listening on http://0.0.0.0:${LISTEN_PORT} -> Metro:${METRO_PORT} (Oriane ${ORIANE_API_KEY ? 'LIVE' : 'UNCONFIGURED'})`,
+    );
+  });
+}

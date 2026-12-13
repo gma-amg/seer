@@ -63,6 +63,29 @@ export function describeReel(reel: ReelItem): { headline: string; summary: strin
         found: kind === 'reading list' ? 'books' : kind === 'podcast' ? 'an episode' : 'a course',
       };
     }
+    case 'resource': {
+      const kind = d.mediaType === 'book' ? 'reading list' : d.mediaType === 'podcast' ? 'podcast' : d.mediaType === 'youtube' ? 'video' : 'good read';
+      return {
+        headline: `it’s a ${kind}!`,
+        summary: [reel.title, d.resources.length ? plural(d.resources.length, d.mediaType === 'book' ? 'pick' : 'link') : ''].filter(Boolean).join(' · '),
+        cta: 'See your save',
+        found: d.mediaType === 'book' ? 'books' : d.mediaType === 'podcast' ? 'an episode' : `a ${kind}`,
+      };
+    }
+    case 'inspiration':
+      return {
+        headline: 'it’s inspiration!',
+        summary: [reel.title, d.theme].filter(Boolean).join(' · '),
+        cta: 'See your save',
+        found: 'an idea',
+      };
+    case 'other':
+      return {
+        headline: 'saved it!',
+        summary: reel.title,
+        cta: 'See your save',
+        found: 'a save',
+      };
   }
 }
 
