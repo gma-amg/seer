@@ -264,6 +264,11 @@ function classifyFromOriane(data: OrianeApiPayload): ReelCategory {
     'must read',
     'novel',
     'novels',
+    'podcast',
+    'podcasts',
+    'episode',
+    'spotify',
+    'apple podcasts',
   ];
   const itineraryWords = [
     'itinerary',

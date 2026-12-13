@@ -60,8 +60,9 @@ export default function ReadingScreen() {
   const { openSave, job, cancelSave, retrySave, resolveManual, clearSave } = useSaveFlow();
   const { addReel } = useReelsStore();
 
+  const leaving = React.useRef(false);
   useEffect(() => {
-    if (!job) router.replace('/');
+    if (!job && !leaving.current) router.replace('/');
   }, [job, router]);
 
   const reel = readyReel(job);
@@ -125,9 +126,10 @@ export default function ReadingScreen() {
     const d = reel.details;
     if (d.kind === 'recipe' && d.ingredients.length) return router.replace('/result/recipe');
     if (d.kind === 'itinerary' && d.stops.length > 1) return router.replace('/result/trip');
+    leaving.current = true;
     addReel(reel);
-    clearSave();
     router.replace(`/reel/${reel.id}`);
+    clearSave();
   };
 
   return (

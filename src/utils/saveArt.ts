@@ -4,12 +4,23 @@ import type { ReelCategory, ReelItem } from '@/types/reel';
 type Rule = [RegExp, RisoArt];
 
 const FOOD: Rule[] = [
-  [/green ?beans?|haricot|broccoli|asparagus|spinach|kale|zucchini|courgette|veg(gie|etable)s?|salad|greens|okra|peas\b|edamame/i, 'greens'],
-  [/cake|cookie|brownie|dessert|muffin|cupcake|pie\b|tart\b|chocolate|pastry|croissant|donut|baking|banana bread|cheesecake|tiramisu/i, 'cake'],
-  [/burger|sandwich|wrap\b|taco|burrito|toast|bagel|shawarma|pizza|hot ?dog/i, 'burger'],
-  [/ramen|noodle|udon|pho\b|rice|curry|biryani|soup|stew|dal\b|daal|bowl|poke|congee|risotto|chili\b/i, 'bowl'],
-  [/pasta|spaghetti|penne|rigatoni|lasagn|linguine|fettuccine|tagliatelle|orzo|gnocchi|carbonara|bolognese|mac (and|&|n) cheese/i, 'pasta'],
+  [/sushi|maki|sashimi|nigiri|onigiri|poke bowl/i, 'sushi'],
+  [/pizza|calzone|flatbread|manakish|man'?oushe/i, 'pizza'],
+  [/taco|burrito|quesadilla|nacho|enchilada|fajita|mexican/i, 'taco'],
+  [/salmon|shrimp|prawn|seafood|fish\b|fish |cod\b|tuna|sea ?bass|lobster|crab|mussel|calamari|scallop/i, 'seafood'],
+  [/soup|stew|broth|chowder|bisque|lentil soup|harira|minestrone|gazpacho/i, 'soup'],
+  [/pancake|waffle|french toast|crepe|crêpe/i, 'pancakes'],
+  [/\beggs?\b|omelet|omelette|shakshuka|frittata|benedict|scrambled|breakfast/i, 'egg'],
+  [/smoothie|juice|lemonade|mocktail|cocktail|milkshake|shake\b|drink|iced tea|boba|bubble tea|spritz/i, 'drink'],
   [/coffee|latte|espresso|matcha|cappuccino|caf[eé]\b|brunch/i, 'coffee'],
+  [/cookie|biscuit|biscotti/i, 'cookie'],
+  [/sourdough|focaccia|\bbread\b|baguette|loaf|brioche|bun\b|buns\b|pita|naan|bagel/i, 'bread'],
+  [/cake|brownie|dessert|muffin|cupcake|pie\b|tart\b|chocolate|pastry|croissant|donut|baking|cheesecake|tiramisu|kunafa|baklava/i, 'cake'],
+  [/burger|sandwich|wrap\b|toast|shawarma|hot ?dog|panini|sub\b/i, 'burger'],
+  [/salad|slaw|tabbouleh|fattoush|caesar|grain bowl|buddha bowl/i, 'salad'],
+  [/ramen|noodle|udon|pho\b|rice|curry|biryani|dal\b|daal|bowl|congee|risotto|stir[- ]?fry|fried rice|chili\b/i, 'bowl'],
+  [/pasta|spaghetti|penne|rigatoni|lasagn|linguine|fettuccine|tagliatelle|orzo|gnocchi|carbonara|bolognese|mac (and|&|n) cheese/i, 'pasta'],
+  [/green ?beans?|haricot|broccoli|asparagus|spinach|kale|zucchini|courgette|veg(gie|etable)s?|greens|okra|peas\b|edamame|sprouts/i, 'greens'],
 ];
 
 const TRAVEL: Rule[] = [
@@ -19,6 +30,7 @@ const TRAVEL: Rule[] = [
 ];
 
 const LEARN: Rule[] = [
+  [/podcast|episode|\bep\.? ?\d|spotify|apple podcasts|listen(ing)? to|interview with|pod\b/i, 'mic'],
   [/books?\b|novel|reading list|book ?recs?|booktok|bookstagram|must[- ]reads?|reads? of|author|paperback|kindle|audiobook|memoir|fiction/i, 'books'],
   [/garden|plant|yoga|wellness|mindful|meditat|habit|skincare|self[- ]care/i, 'plant'],
   [/code|coding|python|javascript|ai\b|design|figma|excel|data|course|tutorial|udemy|coursera|bootcamp|learn/i, 'laptop'],
@@ -26,7 +38,8 @@ const LEARN: Rule[] = [
 
 const PLACE: Rule[] = [
   [/hotel|resort|staycation|stay\b|airbnb|villa|suite/i, 'bed'],
-  [/coffee|caf[eé]|latte|matcha|bakery|brunch/i, 'coffee'],
+  [/coffee|caf[eé]|latte|matcha|brunch/i, 'coffee'],
+  [/bakery|boulangerie/i, 'bread'],
 ];
 
 const DEFAULTS: Record<ReelCategory, RisoArt> = {
@@ -74,4 +87,12 @@ export function artForReel(reel: ReelItem): RisoArt {
   const d = reel.details;
   const title = d.kind === 'itinerary' ? `${reel.title} ${d.destination}` : reel.title;
   return artForText(title, reel.category, corpus(reel));
+}
+
+/** Podcasts and book lists live in the course collection but read differently. */
+export function courseKind(reel: ReelItem): { label: string; items: string; empty: string } | null {
+  const art = artForReel(reel);
+  if (art === 'mic') return { label: 'Podcast', items: 'Episodes', empty: 'No episode links were found yet. Check the original caption.' };
+  if (art === 'books') return { label: 'Reading list', items: 'Books', empty: 'No book titles were found yet. Check the original caption.' };
+  return null;
 }

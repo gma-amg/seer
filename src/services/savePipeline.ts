@@ -54,12 +54,13 @@ export function describeReel(reel: ReelItem): { headline: string; summary: strin
         found: d.placeName,
       };
     case 'course': {
-      const books = artForReel(reel) === 'books';
+      const art = artForReel(reel);
+      const kind = art === 'books' ? 'reading list' : art === 'mic' ? 'podcast' : null;
       return {
-        headline: books ? 'it’s a reading list!' : 'it’s worth learning!',
-        summary: [reel.title, d.courses.length ? plural(d.courses.length, books ? 'pick' : 'course') : ''].filter(Boolean).join(' · '),
+        headline: kind ? `it’s a ${kind}!` : 'it’s worth learning!',
+        summary: [reel.title, d.courses.length ? plural(d.courses.length, kind === 'reading list' ? 'pick' : 'course') : ''].filter(Boolean).join(' · '),
         cta: 'See your save',
-        found: books ? 'books' : 'a course',
+        found: kind === 'reading list' ? 'books' : kind === 'podcast' ? 'an episode' : 'a course',
       };
     }
   }

@@ -17,7 +17,7 @@ import { VaultMap } from '@/components/VaultMap';
 import { useReelsStore } from '@/context/ReelsContext';
 import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
-import { artForReel } from '@/utils/saveArt';
+import { artForReel, courseKind } from '@/utils/saveArt';
 import {
   CourseDetails,
   ItineraryDetails,
@@ -71,7 +71,7 @@ export default function ReelDetailScreen() {
         </View>
 
         <View style={styles.body}>
-          <Tag label={COLLECTION_META[reel.category].singular} category={reel.category} />
+          <Tag label={courseKind(reel)?.label ?? COLLECTION_META[reel.category].singular} category={reel.category} />
           <Text style={styles.title} accessibilityRole="header">
             {reel.title}
           </Text>
@@ -103,7 +103,7 @@ export default function ReelDetailScreen() {
 
           {reel.details.kind === 'recipe' ? <RecipeBody details={reel.details} /> : null}
           {reel.details.kind === 'place' ? <PlaceBody reel={reel} details={reel.details} /> : null}
-          {reel.details.kind === 'course' ? <CourseBody details={reel.details} /> : null}
+          {reel.details.kind === 'course' ? <CourseBody details={reel.details} kind={courseKind(reel)} /> : null}
           {reel.details.kind === 'itinerary' ? <ItineraryBody reel={reel} details={reel.details} /> : null}
 
           {reel.orianeData ? (
@@ -127,7 +127,9 @@ function MetaChips({ reel }: { reel: ReelItem }) {
     if (d.averageSpendAed) chips.push(`~${formatAed(d.averageSpendAed)} pp`);
     if (d.nightlyRateAed) chips.push(`from ${formatAed(d.nightlyRateAed)}/night`);
   } else if (d.kind === 'course') {
-    chips.push(d.topic, `${d.courses.length} courses`);
+    const kind = courseKind(reel);
+    chips.push(d.topic);
+    if (!kind || d.courses.length) chips.push(`${d.courses.length} ${kind ? kind.items.toLowerCase() : 'courses'}`);
   } else {
     chips.push(
       d.destination,
@@ -451,7 +453,7 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
   );
 }
 
-function CourseBody({ details }: { details: CourseDetails }) {
+function CourseBody({ details, kind }: { details: CourseDetails; kind: ReturnType<typeof courseKind> }) {
   return (
     <>
       {details.keyTakeaways.length ? (
@@ -469,13 +471,13 @@ function CourseBody({ details }: { details: CourseDetails }) {
       ) : null}
       {details.courses.length === 0 ? (
         <View style={styles.section}>
-          <SectionHeader title="Courses" />
-          <Text style={styles.emptyNote}>No course links were found in this one yet. Check the original caption.</Text>
+          <SectionHeader title={kind?.items ?? 'Courses'} />
+          <Text style={styles.emptyNote}>{kind?.empty ?? 'No course links were found in this one yet. Check the original caption.'}</Text>
         </View>
       ) : null}
       {details.courses.length ? (
         <View style={styles.section}>
-          <SectionHeader title="Courses" />
+          <SectionHeader title={kind?.items ?? 'Courses'} />
           {details.courses.map((c, idx) => (
             <PressScale
               key={c.title}
