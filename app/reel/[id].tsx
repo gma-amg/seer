@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { OrianeDataPreview } from '@/components/OrianeDataPreview';
@@ -60,7 +60,7 @@ export default function ReelDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: theme.well }]}>
           <RisoTile art={artForReel(reel)} width="100%" height="100%" style={StyleSheet.absoluteFill} />
           <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} style={styles.heroLeft} />
@@ -329,9 +329,7 @@ function PlaceBody({ reel, details }: { reel: ReelItem; details: PlaceDetails })
         </View>
       ) : null}
 
-      {menuRows.length > 0 ? (
-        <PlaceMenuSection reel={reel} details={details} menuRows={menuRows} />
-      ) : null}
+      <PlaceMenuSection reel={reel} details={details} menuRows={menuRows} />
 
       {details.bookingLinks?.length ? (
         <View style={styles.section}>
@@ -448,15 +446,53 @@ function PlaceMenuSection({
 }) {
   const router = useRouter();
   const { isMustTryDish, toggleMustTryDish, mustTryDishes } = useReelsStore();
+  const [customDish, setCustomDish] = useState('');
   const hasMustTry = mustTryDishes.length > 0;
+
+  // Merge extracted menu items with any custom Must-Try dishes saved for this place
+  const savedForPlace = useMemo(
+    () => mustTryDishes.filter((d) => d.reelId === reel.id),
+    [mustTryDishes, reel.id],
+  );
+  const allRows = useMemo(() => {
+    const menuKeys = new Set(menuRows.map((row) => row.name.trim().toLowerCase()));
+    const combined: { name: string; price: string }[] = [...menuRows];
+    for (const dish of savedForPlace) {
+      const key = dish.dishName.trim().toLowerCase();
+      if (!menuKeys.has(key)) {
+        menuKeys.add(key);
+        combined.push({ name: dish.dishName, price: dish.priceLabel || '' });
+      }
+    }
+    return combined;
+  }, [menuRows, savedForPlace]);
+
+  const handleAddCustom = () => {
+    const trimmed = customDish.trim();
+    if (!trimmed) return;
+    if (!isMustTryDish(reel.id, trimmed)) {
+      const matchedMenuRow = menuRows.find(
+        (r) => r.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
+      toggleMustTryDish({
+        reelId: reel.id,
+        placeName: details.placeName,
+        city: details.city,
+        dishName: matchedMenuRow?.name ?? trimmed,
+        priceLabel: matchedMenuRow?.price ?? '',
+      });
+    }
+    setCustomDish('');
+  };
+
   return (
     <View style={styles.section}>
       <SectionHeader
-        title="What to order"
+        title={allRows.length > 0 ? 'Must-Try & Menu' : 'Must-Try'}
         actionLabel={hasMustTry ? 'Must-try list' : undefined}
         onAction={hasMustTry ? () => router.push('/must-try') : undefined}
       />
-      {menuRows.map((row, idx) => {
+      {allRows.map((row, idx) => {
         const saved = isMustTryDish(reel.id, row.name);
         return (
           <View
@@ -487,6 +523,24 @@ function PlaceMenuSection({
           </View>
         );
       })}
+      <View style={[styles.mustTryAddRow, allRows.length > 0 && styles.hairlineTop]}>
+        <TextInput
+          value={customDish}
+          onChangeText={setCustomDish}
+          onSubmitEditing={handleAddCustom}
+          placeholder="Add a must-try dish or item…"
+          placeholderTextColor={tokens.colors.placeholder}
+          style={styles.mustTryInput}
+          returnKeyType="done"
+        />
+        <PressScale onPress={handleAddCustom} disabled={!customDish.trim()}>
+          <Tag
+            label="+ Must-Try"
+            category={customDish.trim() ? 'recipe' : undefined}
+            size="md"
+          />
+        </PressScale>
+      </View>
     </View>
   );
 }
@@ -760,5 +814,24 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
     paddingBottom: 18,
+  },
+  mustTryAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 12,
+  },
+  mustTryInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    borderColor: tokens.colors.hairline,
+    backgroundColor: tokens.colors.surface1,
+    ...tokens.typography.body,
+    fontSize: 14,
+    color: tokens.colors.ink,
   },
 });
