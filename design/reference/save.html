@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seer save sheet – Seer reference</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&amp;family=DM+Sans:wght@400;500;700&amp;family=Caveat+Brush&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F4DB0}a:hover{color:#2B211D}
+@keyframes seerFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes seerTwinkle{0%,100%{transform:scale(1) rotate(0deg);opacity:1}50%{transform:scale(0.55) rotate(20deg);opacity:0.4}}
+@keyframes seerSway{0%,100%{transform:rotate(var(--r0))}50%{transform:rotate(var(--r1))}}
+@keyframes seerShimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
+@keyframes seerPop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+@keyframes seerPulse{0%,100%{opacity:1}50%{opacity:0.35}}
+.f1{animation:seerFloat 3.2s ease-in-out infinite}
+.f2{animation:seerFloat 3.8s ease-in-out -1.2s infinite}
+.f3{animation:seerFloat 2.9s ease-in-out -0.6s infinite}
+.f4{animation:seerFloat 4.2s ease-in-out -2s infinite}
+.tw{animation:seerTwinkle 1.8s ease-in-out infinite}
+.tw2{animation:seerTwinkle 2.3s ease-in-out -0.9s infinite}
+.sway{animation:seerSway 3.6s ease-in-out infinite}
+.skel{background:linear-gradient(90deg,#EFECE6 0px,#F8F6F2 80px,#EFECE6 160px);background-size:400px 100%;animation:seerShimmer 1.4s linear infinite}
+.pulse{animation:seerPulse 1.1s ease-in-out infinite}
+.ease{transition:opacity .45s ease, transform .55s cubic-bezier(.34,1.56,.64,1)}
+@media (prefers-reduced-motion: reduce){.f1,.f2,.f3,.f4,.tw,.tw2,.sway,.skel,.pulse{animation:none}.ease{transition:none}}
+</style>
+
+<style>html{background:#E9E6E1} body{display:flex;justify-content:center;padding:40px 0} #root>div{border-radius:44px;box-shadow:0 30px 80px rgba(43,33,29,.18)}</style>
+</head>
+<body>
+<div id="root"></div>
+<template id="tpl">
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #FAFAF7; color: #2B211D; font-family: 'DM Sans', system-ui, sans-serif">
+<svg width="0" height="0" aria-hidden="true" style="position: absolute"><defs><filter id="seerRough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap></filter><filter id="seerGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="9" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 2.4 -1.15"></feColorMatrix></filter><filter id="seerSpeck" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="21" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 2.8 -1.55"></feColorMatrix></filter><filter id="seerLift" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="2.2" flood-color="#5B2418" flood-opacity="0.22"></feDropShadow></filter></defs></svg>
+
+  <!-- dimmed home behind -->
+  <div aria-hidden="true" style="position: absolute; inset: 0; padding: 54px 20px 0; filter: blur(2px)">
+    <div style="height: 44px; display: flex; align-items: center; font-family: 'Fraunces', serif; font-size: 32px; font-weight: 600">seer</div>
+    <p style="margin: 30px 0 0; font-family: 'Fraunces', serif; font-size: 34px; line-height: 38px; letter-spacing: -0.025em">Your little world, all in one place.</p>
+    <div style="margin-top: 24px; height: 64px; border-radius: 999px; background: #FFFFFF; border: 1px solid #ECE8E2"></div>
+    <div style="margin-top: 40px; height: 180px; border-radius: 24px; background: #F1E4DD"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(43,33,29,0.28)"></div>
+
+  <!-- sheet -->
+  <section aria-label="Save something" style="position: absolute; left: 0; right: 0; bottom: 0; top: 268px; background: #FAFAF7; border-radius: 28px 28px 0 0; padding: 10px 20px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 -10px 40px rgba(43,33,29,0.12)">
+    <div style="align-self: center; width: 40px; height: 5px; border-radius: 999px; background: #E2DDD6"></div>
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h1 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-variation-settings: 'SOFT' 100; font-size: 28px; line-height: 32px; letter-spacing: -0.02em">Save something</h1>
+      <a href="home.html" style="font-size: 14px; font-weight: 500; color: #2B211D">Cancel</a>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1.5px solid #2B211D; border-radius: 999px; padding: 6px 6px 6px 18px">
+      <label for="flow-link" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Link to save</label>
+      <input id="flow-link" type="url" value="instagram.com/reel/C9xQ2pasta" style="flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font: 400 15px 'DM Sans', system-ui, sans-serif; color: #2B211D; outline: none">
+      <button aria-label="Clear link" style="width: 32px; height: 32px; border: 0; border-radius: 999px; background: #F3F0EB; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2B211D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+
+    <!-- detected link card -->
+    <div style="position: relative; display: flex; gap: 12px; align-items: center; background: #FFFFFF; border: 1px solid #ECE8E2; border-radius: 20px; padding: 10px">
+      <div style="width: 74px; height: 92px; flex: none; border-radius: 12px; overflow: hidden; position: relative">
+        <svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="display: block; width: 74px; height: 92px; "><rect width="160" height="120" fill="#F6A6B8"></rect><g filter="url(#seerRough)"><ellipse cx="83" cy="82" rx="58" ry="26" fill="#D8452B" opacity="0.35"></ellipse><ellipse cx="80" cy="78" rx="58" ry="26" fill="#FFF6E8"></ellipse><ellipse cx="80" cy="74" rx="44" ry="17" fill="#F5CE5A"></ellipse><path d="M46 74 q8 -10 16 0 t16 0 t16 0 t16 0" fill="none" stroke="#D9A21E" stroke-width="4" stroke-linecap="round"></path><path d="M52 82 q8 -8 16 0 t16 0 t16 0" fill="none" stroke="#D9A21E" stroke-width="4" stroke-linecap="round"></path><circle cx="64" cy="66" r="10" fill="#D8452B"></circle><circle cx="95" cy="70" r="9" fill="#D8452B"></circle><circle cx="82" cy="58" r="8" fill="#B8331F"></circle><circle cx="61" cy="63" r="2.6" fill="#FFF6E8"></circle><circle cx="92" cy="67" r="2.4" fill="#FFF6E8"></circle><path d="M100 54 q14 -10 22 2 q-12 8 -22 -2 z" fill="#2E7D4F"></path><path d="M70 50 q6 -14 18 -10 q-6 12 -18 10 z" fill="#3E9A5E"></path><rect x="124" y="40" width="6" height="64" rx="3" fill="#5B2418" transform="rotate(18 127 72)"></rect></g><rect width="160" height="120" filter="url(#seerGrain)" opacity="0.45" style="mix-blend-mode: multiply"></rect><rect width="160" height="120" filter="url(#seerSpeck)" opacity="0.5"></rect></svg>
+        <span style="position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 999px; background: rgba(255,255,255,0.85); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2B211D" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7l8 5-8 5z" fill="#2B211D"></path></svg></span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+        <span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; line-height: 14px; padding: 3px 9px 3px 6px; border-radius: 999px; background: #FCE4E8; color: #A3263A"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A3263A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle></svg> Instagram reel · 0:48</span>
+        <p style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 500">“The 20-minute pasta my nonna swears by”</p>
+        <p style="margin: 0; font-size: 12px; line-height: 16px; color: #6E6259">@nonna.cooks · 214k likes</p>
+      </div>
+    </div>
+
+    <!-- what seer will do -->
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding: 4px 4px 0">
+      <svg viewBox="6 6 88 88" aria-hidden="true" style="width: 34px; height: 34px; overflow: visible"><path d="M26.19 47 A24 24 0 0 1 73.81 47 Z" fill="#FFFFFF"></path><g style=""><circle cx="52" cy="37" r="7.5" fill="#2B211D"></circle><circle cx="54.6" cy="34.3" r="2.6" fill="#FFFFFF"></circle></g><path d="M16 47 H93.9 A44 44 0 0 1 92.6 61 H16 Z" fill="#2B211D"></path><path d="M83.76 54 A34 34 0 1 0 75.27 72.75" fill="none" stroke="#2B211D" stroke-width="20"></path></svg>
+      <p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #2B211D">Seer will watch the video, listen to the audio and read the caption, then turn it into something you can use.</p>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <span style="font-size: 12px; line-height: 16px; color: #6E6259; padding: 6px 0">Save to</span>
+      <span style="font-size: 12px; font-weight: 500; line-height: 16px; padding: 6px 12px; border-radius: 999px; border: 1px dashed #CFC8BE; color: #6E6259">Seer will pick a collection</span>
+    </div>
+
+    <a href="reading-recipe.html" style="margin-top: 6px; height: 56px; border-radius: 999px; background: #D8452B; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 10px 22px rgba(216,69,43,0.28)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> Save it</a>
+    <a href="reading-trip.html" style="align-self: center; font-size: 13px; line-height: 18px; color: #2F4DB0">Prototype: try a travel video instead</a>
+  </section>
+
+</div>
+</template>
+<script>
+
+class DCLogic { constructor(){ this.props={}; this.state={}; }
+  setState(u){ const p = typeof u==='function'? u(this.state||{}): u; this.state=Object.assign({},this.state,p); scheduleRender(); } }
+
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+
+function get(o,p){ return p.trim().split('.').reduce((a,k)=>a==null?a:a[k], o); }
+function fill(t, scope){
+  t = t.replace(/<sc-for list="\{\{(.*?)\}\}" as="(\w+)"[^>]*>([\s\S]*?)<\/sc-for>/g, (m,l,as,body) => (get(scope,l)||[]).map((it,ix)=>fill(body, Object.assign({}, scope, {[as]: it, $index: ix}))).join(''));
+  for (let n=0;n<6;n++) t = t.replace(/<sc-if value="\{\{(.*?)\}\}"[^>]*>((?:(?!<sc-if)[\s\S])*?)<\/sc-if>/g, (m,c,body) => get(scope,c) ? body : '');
+  return t.replace(/\{\{(.*?)\}\}/g, (m,p)=>{ const v=get(scope,p); return v==null?'':v; });
+}
+// tiny DOM morph so CSS animations keep running between updates
+function morph(a, b){
+  if (a.nodeType!==b.nodeType || a.nodeName!==b.nodeName){ a.replaceWith(b.cloneNode(true)); return; }
+  if (a.nodeType===3){ if (a.nodeValue!==b.nodeValue) a.nodeValue=b.nodeValue; return; }
+  if (a.nodeType!==1) return;
+  for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name)!==at.value) a.setAttribute(at.name, at.value);
+  if (a.tagName==='INPUT') return;
+  const ac=Array.from(a.childNodes), bc=Array.from(b.childNodes);
+  for (let i=0;i<Math.max(ac.length,bc.length);i++){
+    if (i>=ac.length) a.appendChild(bc[i].cloneNode(true));
+    else if (i>=bc.length) ac[i].remove();
+    else morph(ac[i], bc[i]);
+  }
+}
+const TPL = document.getElementById('tpl').innerHTML;
+const comp = new Component();
+let queued=false;
+function scheduleRender(){ if(queued) return; queued=true; requestAnimationFrame(()=>{ queued=false; render(); }); }
+function render(){
+  const html = fill(TPL, comp.renderVals());
+  const root = document.getElementById('root');
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  if (!root.firstChild){ root.innerHTML = html; return; }
+  morph(root, (()=>{ const r=document.createElement('div'); r.id='root'; r.innerHTML=html; return r; })());
+}
+render();
+if (comp.componentDidMount) comp.componentDidMount();
+
+</script>
+</body>
+</html>

@@ -29,7 +29,7 @@ Headlines are Fraunces, at most 6–7 words. Body is DM Sans, one or two lines, 
 - Buttons: **Get started** (primary) · **Browse first** (secondary, skips to Home)
 - Footer: "No account needed to look around. Your saves stay yours."
 
-**01 · Save** — "Save it once." / "Paste a reel, a TikTok or any link. No folders to pick, no tags to type." / note: "that's the whole job."
+**01 · Save** — "Save it once." / "Paste an Instagram reel or a TikTok. No folders to pick, no tags to type." / note: "that's the whole job."
 
 **02 · Read** — "Seer watches, so you don't have to." / "It reads the caption, listens to the video and keeps the bit you saved it for." / checks: Watching the video · Finding the recipe · Pricing ingredients / note: "got it!"
 

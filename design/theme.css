@@ -1,0 +1,61 @@
+/* Seer theme – import once at the app root */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=DM+Sans:wght@400;500;700&family=Caveat+Brush&display=swap");
+
+:root {
+  --bg: #FAFAF7; --surface-1: #FFFFFF; --surface-2: #F3F0EB; --hairline: #ECE8E2;
+  --glass: rgba(255,255,255,.55); --glass-nav: rgba(255,255,255,.72);
+  --ink: #2B211D; --muted: #6E6259;
+  --tomato: #D8452B; --cobalt: #2F4DB0; --butter: #F5CE5A; --sky: #A9D6DB; --cocoa: #5B2418;
+  --sage: #6F9A6B; --blush: #F2A99B; --cobalt-tint: #DCE3F5; --butter-tint: #FBEDC0;
+  --font-display: Fraunces, Georgia, serif;
+  --font-ui: "DM Sans", system-ui, sans-serif;
+  --font-hand: "Caveat Brush", "Comic Sans MS", cursive;
+  --radius-sm: 10px; --radius-md: 14px; --radius-card: 20px; --radius-lg: 24px;
+  --shadow-soft: 0 10px 30px rgba(43,33,29,.05); --shadow-folder: 0 12px 28px rgba(43,33,29,.06);
+  --shadow-thumb: 0 4px 12px rgba(43,33,29,.08); --shadow-nav: 0 16px 36px rgba(43,33,29,.10);
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17120F; --surface-1: #221B17; --surface-2: #2C241F; --hairline: #3A302A; --glass: rgba(34,27,23,.6); --glass-nav: rgba(34,27,23,.75);
+    --ink: #F6EEE1; --muted: #BFAE9C; --tomato: #E8604A; --cobalt: #6E86DA;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17120F; --surface-1: #221B17; --surface-2: #2C241F; --hairline: #3A302A; --glass: rgba(34,27,23,.6); --glass-nav: rgba(34,27,23,.75);
+  --ink: #F6EEE1; --muted: #BFAE9C; --tomato: #E8604A; --cobalt: #6E86DA;
+  color-scheme: dark;
+}
+
+html, body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; margin: 0; }
+
+.display { font-family: var(--font-display); font-variation-settings: "SOFT" 100, "opsz" 144; font-weight: 400; letter-spacing: -0.025em; }
+.hand { font-family: var(--font-hand); }
+.card { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+.glass { background: var(--glass); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid rgba(255,255,255,.9); border-radius: 20px; box-shadow: var(--shadow-folder); }
+.glow { position: absolute; border-radius: 999px; filter: blur(22px); pointer-events: none; }
+.tag { display: inline-flex; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(43,33,29,.14);
+  background: rgba(255,255,255,.7); font-size: 11px; font-weight: 500; line-height: 14px; }
+.btn-round { width: 52px; height: 52px; border: 0; border-radius: 999px; background: var(--tomato); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 8px 18px rgba(216,69,43,.28); cursor: pointer; }
+.btn-primary { height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--tomato); color: #fff; font: 500 16px/1 var(--font-ui); cursor: pointer; }
+.btn-secondary { height: 52px; padding: 0 24px; border-radius: 999px; background: var(--surface-1); color: var(--ink);
+  border: 1px solid var(--hairline); font: 500 16px/1 var(--font-ui); cursor: pointer; }
+.line-art { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+
+/* Seer eyes – blink + glance (logo) and scan (AI reading) */
+@keyframes seerBlink { 0%,88%,100% { transform: scaleY(1) } 91% { transform: scaleY(.08) } 94% { transform: scaleY(1) } }
+@keyframes seerGlance { 0%,30%,100% { transform: translateX(0) } 38%,58% { transform: translateX(-5px) } 66%,82% { transform: translateX(2px) } }
+@keyframes seerScan { 0% { transform: translate(-11px,-2px) } 14% { transform: translate(-4px,-2px) } 28% { transform: translate(3px,-2px) } 42%,48% { transform: translate(10px,-2px) } 56% { transform: translate(-11px,3px) } 70% { transform: translate(-3px,3px) } 84%,92% { transform: translate(9px,3px) } 100% { transform: translate(-11px,-2px) } }
+@keyframes seerReadBlink { 0%,93%,100% { transform: scaleY(1) } 96% { transform: scaleY(.1) } }
+.seer-eye__lid { transform-box: view-box; transform-origin: 50px 47px; }
+.seer-eye--animate .seer-eye__lid { animation: seerBlink 4.5s infinite; }
+.seer-eye--animate .seer-eye__pupil { animation: seerGlance 7s ease-in-out infinite; }
+.seer-eye--scan .seer-eye__pupil { animation: seerScan 2.4s ease-in-out infinite; }
+.seer-eye--scan .seer-eye__lid { animation: seerReadBlink 2.4s infinite; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

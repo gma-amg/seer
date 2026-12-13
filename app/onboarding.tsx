@@ -16,7 +16,7 @@ const STEPS = [
   {
     eyebrow: '01 · Save',
     title: 'Save it once.',
-    body: 'Paste a reel, a TikTok or any link. No folders to pick, no tags to type.',
+    body: 'Paste an Instagram reel or a TikTok. No folders to pick, no tags to type.',
     tint: '#FBEDC0',
     Stage: SaveStage,
   },
