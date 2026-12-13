@@ -226,7 +226,7 @@ export default function ReadingScreen() {
         <View style={styles.titleBox}>
           {done ? (
             <Animated.View style={{ opacity: reveal, alignItems: 'center' }}>
-              <Text style={[styles.reveal, { color: look.ink }]} accessibilityRole="header">
+              <Text style={[styles.reveal, { color: look.ink }, result!.headline.length > 20 && styles.revealLong]} numberOfLines={1} accessibilityRole="header">
                 {result!.headline}
               </Text>
               <Text style={styles.sub} numberOfLines={2}>
@@ -311,17 +311,19 @@ export default function ReadingScreen() {
             <PressScale onPress={retrySave} style={[styles.cta, { flex: 1 }]} accessibilityRole="button">
               <Text style={styles.ctaText}>Try again</Text>
             </PressScale>
-            <PressScale onPress={cancel} style={styles.secondary} accessibilityRole="button">
+            <PressScale onPress={cancel} style={[styles.ghost, { paddingHorizontal: 24 }]} accessibilityRole="button">
               <Text style={styles.cancelText}>Cancel</Text>
             </PressScale>
           </View>
         ) : (
           <View style={styles.split}>
-            <PressScale onPress={cancel} style={[styles.cancel, { flex: 1 }]} accessibilityRole="button">
+            <PressScale onPress={cancel} style={[styles.ghost, { flex: 1 }]} accessibilityRole="button">
+              <LineIcon name="close" size={16} width={2} />
               <Text style={styles.cancelText}>Cancel</Text>
             </PressScale>
-            <PressScale onPress={keepBrowsing} style={[styles.cancel, { flex: 1 }]} accessibilityRole="button">
+            <PressScale onPress={keepBrowsing} style={[styles.ghost, { flex: 1 }]} accessibilityRole="button">
               <Text style={styles.cancelText}>Keep browsing</Text>
+              <LineIcon name="arrow" size={16} width={2} />
             </PressScale>
           </View>
         )}
@@ -415,6 +417,7 @@ const styles = StyleSheet.create({
   titleBox: { position: 'absolute', left: 20, right: 20, top: 530, height: 60, alignItems: 'center' },
   title: { fontFamily: tokens.fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.6, color: tokens.colors.ink, textAlign: 'center' },
   reveal: { fontFamily: tokens.fonts.hand, fontSize: 44, lineHeight: 48, transform: [{ rotate: '-3deg' }], textAlign: 'center' },
+  revealLong: { fontSize: 32, lineHeight: 40 },
   sub: { marginTop: 6, fontFamily: tokens.fonts.ui, fontSize: 13, lineHeight: 18, color: tokens.colors.muted, textAlign: 'center' },
   list: { position: 'absolute', left: 28, right: 28, top: 610, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 32 },
@@ -436,10 +439,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   ctaText: { fontFamily: tokens.fonts.uiMedium, fontSize: 16, color: tokens.colors.white },
-  cancel: { height: 56, alignItems: 'center', justifyContent: 'center' },
+  ghost: {
+    height: 56,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(43,33,29,0.18)',
+    backgroundColor: tokens.colors.white,
+    boxShadow: '0 2px 8px rgba(43,33,29,0.08)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   cancelText: { fontFamily: tokens.fonts.uiMedium, fontSize: 15, color: tokens.colors.ink },
   split: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  secondary: { height: 56, paddingHorizontal: 24, borderRadius: 999, borderWidth: 1, borderColor: tokens.colors.hairline, backgroundColor: tokens.colors.white, justifyContent: 'center' },
   ask: { position: 'absolute', left: 20, right: 20, top: 610, gap: 12 },
   askInput: {
     height: 52,
@@ -453,7 +466,7 @@ const styles = StyleSheet.create({
     color: tokens.colors.ink,
   },
   askChips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  askChip: { height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: tokens.colors.hairline, backgroundColor: tokens.colors.white, justifyContent: 'center' },
+  askChip: { height: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(43,33,29,0.18)', backgroundColor: tokens.colors.white, justifyContent: 'center' },
   askChipOn: { backgroundColor: tokens.colors.ink, borderColor: tokens.colors.ink },
   askChipText: { fontFamily: tokens.fonts.uiMedium, fontSize: 14, color: tokens.colors.ink },
   askChipTextOn: { color: tokens.colors.white },
