@@ -40,7 +40,7 @@ type ScreenMode =
 const PIPELINE_STEPS: { key: PipelineStep; label: string; detail: string }[] = [
   {
     key: 'oriane',
-    label: 'Reading your save',
+    label: 'Checking the video',
     detail: 'Looking at the caption, video and transcript',
   },
   {
@@ -216,7 +216,7 @@ export default function AddReelScreen() {
             accessibilityLabel="Save it"
           >
             <Text style={styles.primaryButtonText}>
-              {mode.kind === 'processing' ? 'Reading your save…' : 'Save it'}
+              {mode.kind === 'processing' ? 'Saving…' : 'Save it'}
             </Text>
           </Pressable>
         </View>
