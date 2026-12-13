@@ -52,7 +52,7 @@ Food & recipes · Places to go · Trips · Courses & skills · Resources · Insp
 - "Pinning stops · 3 of 5" · "Day 1 estimate" · "Planning…" → "Save trip"
 
 ## Place
-Google Maps · Call · Website · Reel · "Deals & coupons" · "What to order" (+ Must-Try, "Must-try list") · "Where to book" (Reserve, Book stay) · "Hours & info" · "Photos" · "Top Google review" · "Good to know"
+Google Maps · Call · Website · Reel · "Deals & coupons" · "Must-Try & Menu" (+ Must-Try on each dish, "Add a must-try dish or item…" input, "Must-try list") · "Where to book" (Reserve, Book stay) · "Hours & info" · "Photos" · "Top Google review" · "Good to know"
 
 ## Resource / Inspiration
 - Tags "Podcast" / "Reading list"; sections "Episodes" / "Books"

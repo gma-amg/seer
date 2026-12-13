@@ -181,7 +181,7 @@ First launch, after the splash. Welcome + four steps (Save · Read · Sort · Us
 All use the header (44 px back circle, Fraunces title), white radius-20 cards with hairline, check circles and riso prints.
 - **Resource (books / podcasts):** riso header (books or mic), a "Reading list" / "Podcast" tag, one white card listing each item with its print, check circle and an open-link button; "Key takeaways" bullets; "What people are saying".
 - **Inspiration / Other:** the quote as a taped sticky note, "Key frames", "Key takeaways", #tags, "From the comments".
-- **Place:** rating + open status, address, action pills (Google Maps, Call, Website, Reel), deals, "What to order" with "+ Must-Try", hours and the top review.
+- **Place:** rating + open status, address, action pills (Google Maps, Call, Website, Reel), deals, "Must-Try & Menu" (always shown: menu dishes with "+ Must-Try" plus an "Add a must-try dish or item…" field), hours and the top review.
 - **Must-try dishes:** grouped by place (print + name), check circles, × remove, "1/2 tried" tag. Empty: "No must-try dishes yet."
 - **Plan a day:** "Pick places" cards with prints and check circles → numbered "Your day" route → tomato "Save day plan". Empty: "Save 2 places first."
 - **Analyze (old Add flow):** same eye, checklist and states as 4.4 / 4.7 ("Just a few seconds…", "Couldn't read that one", "Help me out?").
