@@ -1,41 +1,38 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useReelsStore } from '@/context/ReelsContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CircleButton } from '@/components/ui/Buttons';
+import { kit } from '@/components/details/Kit';
+import { CircleButton, PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
+import { Chip } from '@/components/ui/Chip';
+import { EyeE } from '@/components/ui/EyeE';
+import { Icon } from '@/components/ui/Icon';
+import { Tag } from '@/components/ui/Tag';
+import { useReelsStore } from '@/context/ReelsContext';
 import {
   createFallbackReel,
   PipelineStep,
   processReelUrl,
   validateReelUrl,
 } from '@/services/reelPipeline';
+import { COLLECTION_META } from '@/theme/categories';
 import { tokens } from '@/theme/tokens';
-import { CATEGORY_LABELS, ReelCategory, ReelPlatform } from '@/types/reel';
+import { ReelCategory, ReelPlatform } from '@/types/reel';
 
 const PIPELINE_STEPS: { key: PipelineStep; label: string; detail: string }[] = [
   {
     key: 'oriane',
-    label: 'Fetching from Oriane',
+    label: 'Watching the reel',
     detail: 'Caption, transcript, on-screen text, comments & frames',
   },
   {
     key: 'classify',
-    label: 'Classifying reel',
+    label: 'Working out what it is',
     detail: 'Sorting into Recipes, Courses, Places, Itineraries, Inspiration or Other',
   },
   {
     key: 'enrich',
-    label: 'Enriching with live data',
+    label: 'Adding the useful bits',
     detail: 'Google Places photos, amenities, menu highlights & AED estimates',
   },
 ];
@@ -152,183 +149,116 @@ export default function AnalyzeReelScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.topBar}>
         <CircleButton icon="back" accessibilityLabel="Go back" onPress={goBack} />
       </View>
-      <Stack.Screen
-        options={{
-          headerTitle:
-            state.kind === 'processing'
-              ? 'Analyzing Reel'
-              : state.kind === 'not_indexed'
-                ? 'Save Manually'
-                : 'Analysis Error',
-        }}
-      />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {state.kind === 'processing' ? (
-          <View style={styles.thinkingCard}>
-            <View style={styles.spinnerBadge}>
-              <ActivityIndicator size="large" color={tokens.colors.accent} />
+          <View>
+            <View style={styles.eyeWrap}>
+              <EyeE size={88} motion="scan" />
             </View>
-            <Text style={styles.thinkingTitle}>Thinking & Analyzing…</Text>
-            <Text style={styles.thinkingUrl} numberOfLines={2}>
+            <Tag label="READING…" variant="reading" style={styles.centerTag} />
+            <Text style={styles.title}>Seer is reading your link</Text>
+            <Text style={styles.url} numberOfLines={2}>
               {rawUrl}
             </Text>
-            <Pressable style={styles.secondaryBtn} onPress={goBack} accessibilityRole="button">
-              <Text style={styles.secondaryBtnText}>Cancel</Text>
-            </Pressable>
 
-            <View style={styles.stepList}>
+            <View style={[kit.card, styles.steps]}>
               {PIPELINE_STEPS.map((s, idx) => {
                 const current = stepIndex(state.step);
                 const done = idx < current;
                 const active = idx === current;
                 return (
-                  <View
-                    key={s.key}
-                    style={[
-                      styles.stepRow,
-                      active && styles.stepRowActive,
-                    ]}
-                  >
-                    <View style={styles.stepIconWrap}>
-                      {done ? (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={20}
-                          color={tokens.colors.success}
-                        />
-                      ) : active ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={tokens.colors.accent}
-                        />
-                      ) : (
-                        <Ionicons
-                          name="ellipse-outline"
-                          size={18}
-                          color={tokens.colors.textMuted}
-                        />
-                      )}
-                    </View>
-                    <View style={styles.stepBody}>
-                      <Text
-                        style={[
-                          styles.stepLabel,
-                          (done || active) && styles.stepLabelActive,
-                        ]}
-                      >
+                  <View key={s.key} style={[styles.stepRow, idx > 0 && kit.hairlineTop]}>
+                    {done ? (
+                      <View style={styles.tick}>
+                        <Icon name="check" size={12} color={tokens.colors.white} strokeWidth={2} />
+                      </View>
+                    ) : active ? (
+                      <View style={styles.ring}>
+                        <View style={styles.ringDot} />
+                      </View>
+                    ) : (
+                      <View style={styles.pending} />
+                    )}
+                    <View style={kit.flex}>
+                      <Text style={[styles.stepLabel, active && styles.stepLabelActive, !done && !active && kit.muted]}>
                         {s.label}
                       </Text>
-                      <Text style={styles.stepDetail}>{s.detail}</Text>
+                      <Text style={kit.caption}>{s.detail}</Text>
                     </View>
                   </View>
                 );
               })}
             </View>
+
+            <SecondaryButton label="Cancel" icon="close" onPress={goBack} style={styles.cancel} />
           </View>
         ) : null}
 
         {state.kind === 'error' ? (
-          <View style={styles.card}>
-            <Ionicons
-              name="alert-circle-outline"
-              size={32}
-              color={tokens.colors.danger}
-            />
-            <Text style={styles.cardTitle}>Could not analyze reel</Text>
-            <Text style={styles.bodyText}>{state.message}</Text>
-            <View style={styles.actionRow}>
-              <Pressable
-                style={styles.primaryBtn}
-                onPress={() => {
-                  runAnalysis();
-                }}
-              >
-                <Text style={styles.primaryBtnText}>Try Again</Text>
-              </Pressable>
-              <Pressable
-                style={styles.secondaryBtn}
-                onPress={goBack}
-              >
-                <Text style={styles.secondaryBtnText}>Go back</Text>
-              </Pressable>
+          <View>
+            <View style={styles.eyeWrap}>
+              <EyeE size={72} motion="blink" />
+            </View>
+            <Text style={styles.title}>Couldn't read that one</Text>
+            <Text style={styles.message}>{state.message}</Text>
+            <View style={styles.actions}>
+              <PressScale style={kit.inkButton} onPress={() => runAnalysis()} accessibilityRole="button">
+                <Text style={kit.inkButtonText}>Try again</Text>
+              </PressScale>
+              <SecondaryButton label="Go back" icon="back" onPress={goBack} />
             </View>
           </View>
         ) : null}
 
         {state.kind === 'not_indexed' ? (
-          <View style={styles.card}>
-            <View style={styles.fallbackBadge}>
-              <Ionicons
-                name="information-circle-outline"
-                size={16}
-                color={tokens.colors.textPrimary}
-              />
-              <Text style={styles.fallbackBadgeText}>
-                Not in Oriane index yet
-              </Text>
-            </View>
-            <Text style={styles.cardTitle}>Quick Manual Save</Text>
-            <Text style={styles.bodyText}>
-              Pick a folder and add a quick note so this reel still lives in
-              your Vault.
+          <View>
+            <Tag label="Needs your input" variant="reading" size="md" />
+            <Text style={[styles.title, styles.left]}>Help me out?</Text>
+            <Text style={[styles.message, styles.left]}>
+              Seer couldn't watch this one yet. Give it a title and a folder and it still lands in your scrapbook.
             </Text>
 
-            <Text style={styles.fieldLabel}>Folder</Text>
-            <View style={styles.categoryWrap}>
-              {CATEGORIES.map((cat) => {
-                const selected = fallbackCategory === cat;
-                return (
-                  <Pressable
-                    key={cat}
-                    style={[
-                      styles.catChip,
-                      selected && styles.catChipSelected,
-                    ]}
-                    onPress={() => setFallbackCategory(cat)}
-                  >
-                    <Text
-                      style={[
-                        styles.catChipText,
-                        selected && styles.catChipTextSelected,
-                      ]}
-                    >
-                      {CATEGORY_LABELS[cat]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <Text style={styles.label}>Folder</Text>
+            <View style={styles.chips}>
+              {CATEGORIES.map((cat) => (
+                <Chip
+                  key={cat}
+                  label={COLLECTION_META[cat].tag}
+                  active={fallbackCategory === cat}
+                  onPress={() => setFallbackCategory(cat)}
+                />
+              ))}
             </View>
 
-            <Text style={styles.fieldLabel}>Title</Text>
+            <Text style={styles.label}>Title</Text>
             <TextInput
               value={fallbackTitle}
               onChangeText={setFallbackTitle}
-              placeholder="e.g. Morning 5K mindset quote"
-              placeholderTextColor={tokens.colors.textMuted}
-              style={styles.input}
+              placeholder="e.g. Green beans with chilli oil"
+              placeholderTextColor={tokens.colors.placeholder}
+              style={kit.input}
+              accessibilityLabel="Title"
             />
 
-            <Text style={styles.fieldLabel}>Notes</Text>
+            <Text style={styles.label}>Notes</Text>
             <TextInput
               value={fallbackNotes}
               onChangeText={setFallbackNotes}
-              placeholder="Key takeaway, quote, place name, or dish..."
-              placeholderTextColor={tokens.colors.textMuted}
-              style={[styles.input, styles.textArea]}
+              placeholder="A quote, a place name, a dish…"
+              placeholderTextColor={tokens.colors.placeholder}
+              style={[kit.input, styles.textArea]}
               multiline
+              accessibilityLabel="Notes"
             />
 
-            <Pressable style={styles.primaryBtn} onPress={handleSaveFallback}>
-              <Text style={styles.primaryBtnText}>Save to Vault</Text>
-            </Pressable>
+            <PrimaryButton label="Save it" icon="check" onPress={handleSaveFallback} style={styles.save} />
+            <SecondaryButton label="Cancel" icon="close" onPress={goBack} style={styles.cancelSmall} />
           </View>
         ) : null}
       </ScrollView>
@@ -337,188 +267,28 @@ export default function AnalyzeReelScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: tokens.colors.bg,
-  },
-  topBar: {
-    paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.sm,
-  },
-  scrollContent: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-  },
-  thinkingCard: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.xl,
-    alignItems: 'center',
-    gap: tokens.spacing.md,
-  },
-  spinnerBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: tokens.colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  thinkingTitle: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-    textAlign: 'center',
-  },
-  thinkingUrl: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-    textAlign: 'center',
-  },
-  stepList: {
-    width: '100%',
-    gap: tokens.spacing.sm,
-    marginTop: tokens.spacing.sm,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: tokens.spacing.md,
-    padding: tokens.spacing.md,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    backgroundColor: tokens.colors.background,
-  },
-  stepRowActive: {
-    borderColor: tokens.colors.accent,
-    backgroundColor: tokens.colors.surface,
-  },
-  stepIconWrap: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  stepBody: {
-    flex: 1,
-    gap: 2,
-  },
-  stepLabel: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textMuted,
-  },
-  stepLabelActive: {
-    color: tokens.colors.textPrimary,
-  },
-  stepDetail: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
-  },
-  card: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-  },
-  cardTitle: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
-  },
-  bodyText: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  fallbackBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.surfaceMuted,
-  },
-  fallbackBadgeText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.textPrimary,
-  },
-  fieldLabel: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
-    fontWeight: '600',
-  },
-  categoryWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.xs,
-  },
-  catChip: {
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 7,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    backgroundColor: tokens.colors.surface,
-  },
-  catChipSelected: {
-    backgroundColor: tokens.colors.accent,
-    borderColor: tokens.colors.accent,
-  },
-  catChipText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textPrimary,
-  },
-  catChipTextSelected: {
-    color: tokens.colors.textOnAccent,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 10,
-    ...tokens.typography.body,
-    color: tokens.colors.textPrimary,
-    backgroundColor: tokens.colors.background,
-  },
-  textArea: {
-    minHeight: 84,
-    textAlignVertical: 'top',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.sm,
-  },
-  primaryBtn: {
-    backgroundColor: tokens.colors.accent,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: 12,
-    borderRadius: tokens.radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnText: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textOnAccent,
-  },
-  secondaryBtn: {
-    borderWidth: 1,
-    borderColor: tokens.colors.borderStrong,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: 12,
-    borderRadius: tokens.radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    ...tokens.typography.body,
-    color: tokens.colors.textPrimary,
-  },
+  screen: { flex: 1, backgroundColor: tokens.colors.bg },
+  topBar: { paddingHorizontal: 20, paddingTop: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
+  eyeWrap: { alignItems: 'center', marginTop: 12, marginBottom: 16 },
+  centerTag: { alignSelf: 'center' },
+  title: { ...tokens.typography.displayL, color: tokens.colors.ink, textAlign: 'center', marginTop: 12 },
+  left: { textAlign: 'left' },
+  url: { ...tokens.typography.helper, color: tokens.colors.muted, textAlign: 'center', marginTop: 6 },
+  message: { ...tokens.typography.body, color: tokens.colors.muted, textAlign: 'center', marginTop: 8 },
+  steps: { marginTop: 24 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  tick: { width: 22, height: 22, borderRadius: 999, backgroundColor: tokens.colors.sage, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 22, height: 22, borderRadius: 999, borderWidth: 2, borderColor: tokens.colors.ink, alignItems: 'center', justifyContent: 'center' },
+  ringDot: { width: 8, height: 8, borderRadius: 999, backgroundColor: tokens.colors.ink },
+  pending: { width: 22, height: 22, borderRadius: 999, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#CFC8BE' },
+  stepLabel: { fontFamily: tokens.fonts.ui, fontSize: 15, lineHeight: 20, color: tokens.colors.ink },
+  stepLabelActive: { fontFamily: tokens.fonts.uiMedium },
+  cancel: { marginTop: 24, alignSelf: 'center' },
+  actions: { gap: 12, marginTop: 28 },
+  label: { ...tokens.typography.captionMedium, color: tokens.colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 22, marginBottom: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  textArea: { minHeight: 96, textAlignVertical: 'top' },
+  save: { marginTop: 28 },
+  cancelSmall: { marginTop: 12 },
 });

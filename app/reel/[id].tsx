@@ -12,8 +12,6 @@ import { GeneralReelDetailContent } from '@/components/details/GeneralReelDetail
 import { StateView } from '@/components/StateView';
 import { CircleButton, PressScale, PrimaryButton, SecondaryButton } from '@/components/ui/Buttons';
 import { EyeE } from '@/components/ui/EyeE';
-import { GlassPanel } from '@/components/ui/GlassPanel';
-import { Glow } from '@/components/ui/Glow';
 import { Icon } from '@/components/ui/Icon';
 import { RisoTile } from '@/components/ui/Riso';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -28,7 +26,6 @@ import {
   CourseDetails,
   ItineraryDetails,
   PlaceDetails,
-  RecipeDetails,
   ReelCategory,
   ReelItem,
   RESOURCE_TYPE_LABELS,
@@ -197,112 +194,6 @@ function MetaChips({ reel }: { reel: ReelItem }) {
         <Tag key={c} label={c} size="md" />
       ))}
     </View>
-  );
-}
-
-function RecipeBody({ details }: { details: RecipeDetails }) {
-  const [servings, setServings] = useState(details.servings);
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
-  const [added, setAdded] = useState(false);
-  const scale = details.servings > 0 ? servings / details.servings : 1;
-  const total = Math.round(details.estimatedTotalAed * scale * 100) / 100;
-
-  return (
-    <>
-      <View style={styles.servingsRow}>
-        <Text style={styles.servingsLabel}>
-          {servings} {servings === 1 ? 'serving' : 'servings'}
-        </Text>
-        <CircleButton
-          icon="minus"
-          accessibilityLabel="Fewer servings"
-          disabled={servings <= 1}
-          onPress={() => setServings((s) => Math.max(1, s - 1))}
-        />
-        <CircleButton
-          icon="plus"
-          accessibilityLabel="More servings"
-          onPress={() => setServings((s) => Math.min(12, s + 1))}
-        />
-      </View>
-
-      {details.ingredients.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Ingredients" />
-          {details.ingredients.map((ing, idx) => {
-            const done = !!checked[idx];
-            const store = ing.deliveryLinks[0];
-            return (
-              <PressScale
-                key={`${ing.name}-${idx}`}
-                onPress={() => setChecked((c) => ({ ...c, [idx]: !c[idx] }))}
-                style={[styles.ingredientRow, idx > 0 && styles.hairlineTop]}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: done }}
-              >
-                <View style={[styles.checkbox, done && styles.checkboxDone]}>
-                  {done ? <Icon name="check" size={12} color={tokens.colors.white} strokeWidth={2} /> : null}
-                </View>
-                <View style={styles.flex}>
-                  <Text style={[styles.ingredientName, done && styles.struck]}>
-                    {ing.name} <Text style={styles.muted}>{ing.quantity}</Text>
-                  </Text>
-                  {store ? (
-                    <Text
-                      style={styles.caption}
-                      onPress={() => Linking.openURL(store.url)}
-                      accessibilityRole="link"
-                    >
-                      est. · {store.app}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={styles.price}>{formatAed(Math.round(ing.estimatedAed * scale * 100) / 100)}</Text>
-              </PressScale>
-            );
-          })}
-
-          <View style={styles.bagWrap}>
-            <Glow color={tokens.colors.tomato} size={90} opacity={0.55} style={{ left: 10, top: 10 }} />
-            <Glow color={tokens.colors.butter} size={80} opacity={0.7} style={{ left: 140, top: 40 }} />
-            <Glow color={tokens.colors.sage} size={70} opacity={0.5} style={{ right: 20, top: 0 }} />
-            <GlassPanel style={styles.bag}>
-              <Text style={styles.caption}>Your shopping bag</Text>
-              <Text style={styles.bagTotal}>est. {formatAed(total)}</Text>
-              <PrimaryButton
-                label={added ? 'Added to your list' : 'Add all to shopping list'}
-                icon={added ? 'check' : undefined}
-                onPress={() => {
-                  setAdded(true);
-                  setChecked(Object.fromEntries(details.ingredients.map((_, i) => [i, true])));
-                }}
-              />
-            </GlassPanel>
-          </View>
-        </View>
-      ) : null}
-
-      {details.ingredients.length === 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Ingredients" />
-          <Text style={styles.emptyNote}>Seer couldn't find an ingredient list in this one yet. Check the original for quantities.</Text>
-        </View>
-      ) : null}
-
-      {details.steps.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Steps" />
-          <View style={styles.steps}>
-            {details.steps.map((step, idx) => (
-              <View key={idx} style={styles.stepRow}>
-                <Text style={styles.stepNum}>{idx + 1}</Text>
-                <Text style={styles.stepText}>{step}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-    </>
   );
 }
 
@@ -735,24 +626,6 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 24,
   },
-  servingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  servingsLabel: {
-    flex: 1,
-    ...tokens.typography.smallMedium,
-    color: tokens.colors.ink,
-  },
-  ingredientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingVertical: 10,
-  },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -799,18 +672,6 @@ const styles = StyleSheet.create({
   price: {
     ...tokens.typography.smallMedium,
     color: tokens.colors.ink,
-  },
-  bagWrap: {
-    marginTop: 20,
-  },
-  bag: {
-    padding: 20,
-    gap: 6,
-  },
-  bagTotal: {
-    ...tokens.typography.displayXL,
-    color: tokens.colors.ink,
-    marginBottom: 10,
   },
   steps: {
     gap: 16,

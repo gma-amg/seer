@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/Icon';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { PrimaryButton } from '@/components/ui/Buttons';
 import {
@@ -60,15 +60,7 @@ export default function AddReelScreen() {
             <Text style={styles.label}>Reel URL</Text>
             {detectedPlatform ? (
               <View style={styles.platformBadge}>
-                <Ionicons
-                  name={
-                    detectedPlatform === 'instagram'
-                      ? 'logo-instagram'
-                      : 'logo-tiktok'
-                  }
-                  size={12}
-                  color={tokens.colors.ink}
-                />
+                <Icon name="play" size={12} color={tokens.colors.ink} />
                 <Text style={styles.platformBadgeText}>
                   {detectedPlatform === 'instagram' ? 'Instagram' : 'TikTok'}
                 </Text>
@@ -77,11 +69,7 @@ export default function AddReelScreen() {
           </View>
 
           <View style={styles.inputBar}>
-            <Ionicons
-              name="link-outline"
-              size={18}
-              color={tokens.colors.muted}
-            />
+            <Icon name="globe" size={18} color={tokens.colors.muted} />
             <TextInput
               value={url}
               onChangeText={(text) => {
@@ -103,11 +91,7 @@ export default function AddReelScreen() {
                 hitSlop={8}
                 accessibilityLabel="Clear URL"
               >
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={tokens.colors.muted}
-                />
+                <Icon name="close" size={16} color={tokens.colors.muted} />
               </Pressable>
             ) : null}
           </View>
@@ -117,7 +101,7 @@ export default function AddReelScreen() {
           ) : null}
 
           <PrimaryButton
-            label="Analyze & Save Reel"
+            label="Save it"
             onPress={() => handleAnalyze()}
           />
         </View>

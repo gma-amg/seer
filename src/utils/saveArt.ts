@@ -42,7 +42,7 @@ const PLACE: Rule[] = [
   [/bakery|boulangerie/i, 'bread'],
 ];
 
-const RESOURCE_ART: Record<ResourceMediaType, RisoArt> = {
+export const RESOURCE_ART: Record<ResourceMediaType, RisoArt> = {
   podcast: 'mic',
   book: 'books',
   youtube: 'laptop',

@@ -1,23 +1,22 @@
 import React, { useMemo } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
-import { Ionicons } from '@expo/vector-icons';
+import { CheckCircle, kit } from '@/components/details/Kit';
 import { StateView } from '@/components/StateView';
+import { PressScale, TextLink } from '@/components/ui/Buttons';
+import { Icon } from '@/components/ui/Icon';
+import { RisoTile } from '@/components/ui/Riso';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Tag } from '@/components/ui/Tag';
 import { useReelsStore } from '@/context/ReelsContext';
 import { tokens } from '@/theme/tokens';
 import { MustTryDish } from '@/types/reel';
+import { artForReel } from '@/utils/saveArt';
 
 export default function MustTryDishesScreen() {
   const router = useRouter();
-  const { mustTryDishes, toggleDishTried, toggleMustTryDish } = useReelsStore();
+  const { mustTryDishes, toggleDishTried, toggleMustTryDish, getReelById } = useReelsStore();
 
   const grouped = useMemo(() => {
     const map = new Map<
@@ -44,224 +43,131 @@ export default function MustTryDishesScreen() {
   const triedCount = mustTryDishes.filter((d) => d.tried).length;
 
   return (
-    <SafeAreaView style={styles.scroll} edges={['top']}>
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-    >
-      <ScreenHeader
-        showBack
-        eyebrow="From your places"
-        title="Must-try dishes"
-        caption="Every dish you mark as Must-Try on a place is collected here, grouped by place."
-        right={
-          <View style={styles.countPill}>
-            <Text style={styles.countText}>
-              {triedCount}/{mustTryDishes.length} tried
-            </Text>
-          </View>
-        }
-      />
-
-      {grouped.length === 0 ? (
-        <StateView
-          variant="empty"
-          title="No must-try dishes yet"
-          description="Open any food place in your Vault and tap 'Add to Must-Try' on menu items you want to try."
-          actionLabel="Browse Places"
-          onAction={() => router.push('/folder/place')}
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <ScreenHeader
+          showBack
+          eyebrow="From your places"
+          title="Must-try dishes"
+          caption="Every dish you mark as Must-Try on a place lands here, grouped by place."
+          right={
+            mustTryDishes.length > 0 ? (
+              <Tag
+                label={`${triedCount}/${mustTryDishes.length} tried`}
+                variant={triedCount > 0 ? 'reading' : 'default'}
+                size="md"
+              />
+            ) : undefined
+          }
         />
-      ) : (
-        grouped.map((group) => (
-          <View key={`${group.reelId}-${group.placeName}`} style={styles.card}>
-            <Pressable
-              style={styles.placeHeader}
-              onPress={() => router.push(`/reel/${group.reelId}`)}
-            >
-              <View style={styles.placeHeaderLeft}>
-                <Ionicons
-                  name="restaurant-outline"
-                  size={16}
-                  color={tokens.colors.category.place.text}
-                />
-                <View>
-                  <Text style={styles.placeTitle}>{group.placeName}</Text>
-                  <Text style={styles.meta}>{group.city}</Text>
-                </View>
-              </View>
-              <View style={styles.openPlacePill}>
-                <Text style={styles.openPlaceText}>Open Place</Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={13}
-                  color={tokens.colors.textSecondary}
-                />
-              </View>
-            </Pressable>
 
-            {group.dishes.map((dish) => (
-              <View key={dish.id} style={styles.dishRow}>
-                <Pressable
-                  style={styles.dishLeft}
-                  onPress={() => toggleDishTried(dish.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: dish.tried }}
-                >
-                  <Ionicons
-                    name={dish.tried ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={
-                      dish.tried
-                        ? tokens.colors.success
-                        : tokens.colors.textMuted
-                    }
-                  />
-                  <View style={styles.dishTextWrap}>
-                    <Text
-                      style={[
-                        styles.dishName,
-                        dish.tried && styles.dishNameTried,
-                      ]}
-                    >
-                      {dish.dishName}
-                    </Text>
-                    <Text style={styles.meta}>{dish.priceLabel}</Text>
+        {grouped.length === 0 ? (
+          <StateView
+            variant="empty"
+            title="No must-try dishes yet."
+            description="Open a food place and tap “+ Must-Try” on anything you want to order."
+            actionLabel="Browse places"
+            onAction={() => router.push('/folder/place')}
+          />
+        ) : (
+          <View style={styles.groups}>
+            {grouped.map((group) => {
+              const reel = getReelById(group.reelId);
+              return (
+                <View key={`${group.reelId}-${group.placeName}`} style={styles.group}>
+                  <PressScale
+                    style={styles.placeHeader}
+                    onPress={() => router.push(`/reel/${group.reelId}`)}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Open ${group.placeName}`}
+                  >
+                    <RisoTile
+                      art={reel ? artForReel(reel) : 'bowl'}
+                      width={48}
+                      height={48}
+                      style={styles.placeArt}
+                    />
+                    <View style={kit.flex}>
+                      <Text style={styles.placeTitle}>{group.placeName}</Text>
+                      <Text style={kit.caption}>
+                        {group.city} · {group.dishes.filter((d) => d.tried).length}/
+                        {group.dishes.length} tried
+                      </Text>
+                    </View>
+                    <Icon name="chevronRight" size={18} color={tokens.colors.muted} />
+                  </PressScale>
+
+                  <View style={kit.card}>
+                    {group.dishes.map((dish, idx) => (
+                      <View key={dish.id} style={[kit.row, idx > 0 && kit.hairlineTop]}>
+                        <PressScale
+                          style={styles.dishLeft}
+                          onPress={() => toggleDishTried(dish.id)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: dish.tried }}
+                          accessibilityLabel={`Mark ${dish.dishName} tried`}
+                        >
+                          <CheckCircle done={dish.tried} />
+                          <View style={kit.flex}>
+                            <Text style={[kit.name, dish.tried && kit.struck]}>{dish.dishName}</Text>
+                            <Text style={kit.caption}>
+                              {dish.tried ? 'Tried' : 'To try'}
+                              {dish.priceLabel ? ` · ${dish.priceLabel}` : ''}
+                            </Text>
+                          </View>
+                        </PressScale>
+                        <PressScale
+                          style={styles.removeBtn}
+                          onPress={() =>
+                            toggleMustTryDish({
+                              reelId: dish.reelId,
+                              placeName: dish.placeName,
+                              city: dish.city,
+                              dishName: dish.dishName,
+                              priceLabel: dish.priceLabel,
+                            })
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${dish.dishName}`}
+                        >
+                          <Icon name="close" size={15} color={tokens.colors.muted} />
+                        </PressScale>
+                      </View>
+                    ))}
                   </View>
-                </Pressable>
-                <Pressable
-                  onPress={() =>
-                    toggleMustTryDish({
-                      reelId: dish.reelId,
-                      placeName: dish.placeName,
-                      city: dish.city,
-                      dishName: dish.dishName,
-                      priceLabel: dish.priceLabel,
-                    })
-                  }
-                  hitSlop={8}
-                  accessibilityLabel={`Remove ${dish.dishName}`}
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={16}
-                    color={tokens.colors.textMuted}
-                  />
-                </Pressable>
-              </View>
-            ))}
+                </View>
+              );
+            })}
+            <TextLink
+              label="Find more dishes in Places"
+              onPress={() => router.push('/folder/place')}
+              style={styles.more}
+            />
           </View>
-        ))
-      )}
-    </ScrollView>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: tokens.colors.bg,
-  },
-  container: {
-    padding: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
-    gap: tokens.spacing.md,
-  },
-  summaryCard: {
-    backgroundColor: tokens.colors.surface,
+  screen: { flex: 1, backgroundColor: tokens.colors.bg },
+  content: { paddingHorizontal: 20, paddingBottom: 140 },
+  groups: { gap: 24, marginTop: 20 },
+  group: { gap: 10 },
+  placeHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  placeArt: { borderRadius: tokens.radius.thumb, overflow: 'hidden' },
+  placeTitle: { ...tokens.typography.title, color: tokens.colors.ink },
+  dishLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  removeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.xs,
-  },
-  summaryTop: {
-    flexDirection: 'row',
+    borderColor: tokens.colors.hairline,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.sm,
+    justifyContent: 'center',
+    backgroundColor: tokens.colors.white,
   },
-  title: {
-    ...tokens.typography.title,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  countPill: {
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.colors.successBg,
-  },
-  countText: {
-    ...tokens.typography.micro,
-    color: tokens.colors.success,
-  },
-  card: {
-    backgroundColor: tokens.colors.surface,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.sm,
-  },
-  placeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: tokens.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.surfaceMuted,
-  },
-  placeHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    flex: 1,
-  },
-  placeTitle: {
-    ...tokens.typography.heading,
-    color: tokens.colors.textPrimary,
-  },
-  meta: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textMuted,
-  },
-  openPlacePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  openPlaceText: {
-    ...tokens.typography.caption,
-    color: tokens.colors.textSecondary,
-  },
-  dishRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.sm,
-    paddingVertical: 4,
-  },
-  dishLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    flex: 1,
-  },
-  dishTextWrap: {
-    flex: 1,
-    gap: 1,
-  },
-  dishName: {
-    ...tokens.typography.body,
-    fontWeight: '600',
-    color: tokens.colors.textPrimary,
-  },
-  dishNameTried: {
-    textDecorationLine: 'line-through',
-    color: tokens.colors.textMuted,
-  },
+  more: { alignSelf: 'center', marginTop: 4 },
 });
